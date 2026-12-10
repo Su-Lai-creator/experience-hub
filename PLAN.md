@@ -1,6 +1,6 @@
 # Interactive Experiences Hub — Plan
 
-Status 2026-12-10 22:20: Step 0+1 built and committed locally (commit 91b8484): home page, Morse Code Trainer, Quiz Trainer, API + D1 schema. NOT pushed — `gh` is not logged in on this machine. Awaiting: private GitHub repo `experience-hub` + push, Pages connect in the astockwise account, D1 create + schema run.
+Status 2026-12-11 01:02: Step 0+1 LIVE at https://experience-hub.astockwise.workers.dev/ — home page, Morse Code Trainer, Quiz Trainer, API on D1 (source "d1", 24 questions, COUNT verified). Repo in sync (GitHub Su-Lai-creator/experience-hub, branch main). Deployed as a Worker, not Pages; Git pushes do not auto-deploy this Worker — the D1 binding was added in the dashboard instead. Repo is currently PUBLIC; flip to private in Settings → Danger Zone → Change visibility. Next: phone-test the trainers, then Step 2 (daily challenge + leaderboard).
 
 Decision made 2026-12-10 by Sulaiman. Goal: a website that covers as much of Cloudflare's free tier as possible, by giving every free service a real job. Free / no-card only. Host in the `astockwise` Cloudflare account (only Adobe Tracker lives there — 99 Workers and 9 databases of headroom).
 
