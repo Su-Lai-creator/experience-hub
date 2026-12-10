@@ -19,13 +19,7 @@ directory = "./public"
 
 # D1 database binding. The quiz API reads questions from this database
 # when it is bound, and falls back to the bundled question set when it is not.
-# UNCOMMENT after creating the database — a placeholder database_id breaks
-# the deploy, so this stays off until there is a real one.
-# Create it with (free, no card needed; run `npx wrangler login` first):
-#   npx wrangler d1 create experience-hub-db
-# Then paste the printed database_id below, uncomment the block, commit,
-# push, and redeploy. Until then the site works from the bundled question set.
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "experience-hub-db"
-# database_id = "REPLACE_ME"
+[[d1_databases]]
+binding = "DB"
+database_name = "experience-hub-db"
+database_id = "925fd055-9cda-415f-be43-12f73d9a3cb9"
