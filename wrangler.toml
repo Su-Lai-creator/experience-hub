@@ -1,24 +1,31 @@
 # Experience Hub — Cloudflare configuration
 #
-# Deploy target: Cloudflare Pages (static files in public/ + Functions in functions/).
-# The API also lives in src/worker.js as a standalone Worker for local testing
-# and for the Pages Functions wrappers to import from.
+# Deploy target: Worker with static assets (src/worker.js serves the API
+# and, via the ASSETS binding, the site in public/). The Pages Functions
+# in functions/ are an alternative API route for a classic Pages deploy.
+#
+# Why main + [assets]: `npx wrangler deploy` needs an entry-point or an
+# assets directory. The old `pages_build_output_dir` line made wrangler
+# treat this as a Pages project and it then found neither, failing the
+# deploy with "Missing entry-point to Worker script or to assets directory".
 
 name = "experience-hub"
 compatibility_date = "2026-12-10"
 
-# Pages build output directory (set the same in the Cloudflare dashboard:
-# Pages project -> Settings -> Builds & deployments -> Build output directory).
-pages_build_output_dir = "public"
+main = "src/worker.js"
+
+[assets]
+directory = "./public"
 
 # D1 database binding. The quiz API reads questions from this database
 # when it is bound, and falls back to the bundled question set when it is not.
-[[d1_databases]]
-binding = "DB"
-database_name = "experience-hub-db"
-# TODO: REPLACE_ME — paste the real database_id here.
-# Produce it with this command (free, no card needed; run `npx wrangler login` first):
+# UNCOMMENT after creating the database — a placeholder database_id breaks
+# the deploy, so this stays off until there is a real one.
+# Create it with (free, no card needed; run `npx wrangler login` first):
 #   npx wrangler d1 create experience-hub-db
-# The command prints a database_id. Copy it into the line below, commit, push,
-# and redeploy. Until then the site works from the bundled question set.
-database_id = "REPLACE_ME"
+# Then paste the printed database_id below, uncomment the block, commit,
+# push, and redeploy. Until then the site works from the bundled question set.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "experience-hub-db"
+# database_id = "REPLACE_ME"
