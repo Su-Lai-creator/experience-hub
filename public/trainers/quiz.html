@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz Trainer — Experience Hub</title>
+<meta name="description" content="General-knowledge quiz: ten questions per game, four choices each. Build your streak and beat your best score. Free, in your browser.">
+<style>
+  :root {
+    --accent: #0f766e;
+    --accent-dark: #115e59;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --bg: #ffffff;
+    --surface: #f1f5f9;
+    --border: #e2e8f0;
+    --good: #15803d;
+    --bad: #b91c1c;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink); background: var(--bg); line-height: 1.5;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+  header { border-bottom: 1px solid var(--border); padding: 16px 0; }
+  header .wrap { display: flex; align-items: center; gap: 16px; }
+  .logo { font-size: 20px; font-weight: 800; color: var(--ink); text-decoration: none; }
+  .logo span { color: var(--accent); }
+  .back { font-size: 14px; color: var(--muted); text-decoration: none; }
+  .back:hover { color: var(--accent); }
+  main { padding: 28px 0 40px; }
+  h1 { font-size: 28px; margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: 16px; margin-bottom: 20px; }
+  .card { border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .hud { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+  .hud strong { color: var(--ink); }
+  .question { font-size: 20px; font-weight: 700; margin-bottom: 16px; }
+  .options { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .opt {
+    padding: 14px 16px; font-size: 16px; text-align: left; cursor: pointer;
+    border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--ink);
+  }
+  .opt:hover:not(:disabled) { border-color: var(--accent); }
+  .opt:disabled { cursor: default; }
+  .opt.correct { background: #dcfce7; border-color: var(--good); color: var(--good); font-weight: 700; }
+  .opt.wrong { background: #fee2e2; border-color: var(--bad); color: var(--bad); }
+  .feedback { margin-top: 14px; font-size: 15px; min-height: 22px; }
+  .feedback.good { color: var(--good); font-weight: 700; }
+  .feedback.bad { color: var(--bad); font-weight: 700; }
+  .next-row { margin-top: 12px; text-align: right; }
+  .btn {
+    padding: 11px 18px; font-size: 15px; font-weight: 700; cursor: pointer;
+    border: none; border-radius: 8px; background: var(--accent); color: #fff;
+  }
+  .btn:hover { background: var(--accent-dark); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .btn.ghost { background: var(--bg); color: var(--accent); border: 1px solid var(--accent); }
+  .btn.ghost:hover { background: #f0fdfa; }
+  .result { text-align: center; padding: 16px 0; }
+  .result h2 { font-size: 24px; margin-bottom: 8px; }
+  .result p { color: var(--muted); margin-bottom: 6px; }
+  .result .big { font-size: 40px; font-weight: 800; color: var(--accent); }
+  .best { font-size: 14px; color: var(--muted); margin-top: 12px; }
+  .start { text-align: center; padding: 24px 0; }
+  .start p { color: var(--muted); margin-bottom: 16px; }
+  .start .btn { font-size: 17px; padding: 14px 28px; }
+  footer { border-top: 1px solid var(--border); padding: 20px 0 32px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="back" href="/">← Hub</a>
+    <a class="logo" href="/">Experience<span>Hub</span></a>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Quiz Trainer</h1>
+  <p class="sub">Ten general-knowledge questions per game, four choices each. Questions come from our question bank — 24 and growing.</p>
+
+  <div class="card start" id="start-card">
+    <p>Answer 10 questions. Get them right in a row to build a streak.</p>
+    <button class="btn" id="start-btn">Start quiz</button>
+    <p class="best" id="best-line-start"></p>
+  </div>
+
+  <div class="card" id="quiz-card" hidden>
+    <div class="hud">
+      <span>Question <strong id="qnum">1 / 10</strong></span>
+      <span>Score <strong id="score">0</strong></span>
+      <span>Streak <strong id="streak">0</strong></span>
+    </div>
+    <p class="question" id="question"></p>
+    <div class="options" id="options"></div>
+    <p class="feedback" id="feedback" aria-live="polite"></p>
+    <div class="next-row">
+      <button class="btn ghost" id="next-btn" disabled>Next →</button>
+    </div>
+  </div>
+
+  <div class="card result" id="result-card" hidden>
+    <h2>Quiz finished</h2>
+    <p class="big"><span id="final-score">0</span> / 10</p>
+    <p id="final-message"></p>
+    <p class="best" id="best-line"></p>
+    <button class="btn" id="again-btn" style="margin-top: 12px;">Play again</button>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    Quiz Trainer — free, in your browser. Your best score is saved on this device only.
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  // Bundled question bank (24). The live site also tries /api/quiz/questions
+  // first and uses this set if the API is not reachable.
+  var BUNDLED = [
+    { q: 'Which planet is known as the Red Planet?', options: ['Venus', 'Mars', 'Jupiter', 'Saturn'], answer: 1, difficulty: 'easy' },
+    { q: 'What is the capital of Japan?', options: ['Kyoto', 'Osaka', 'Tokyo', 'Seoul'], answer: 2, difficulty: 'easy' },
+    { q: 'How many sides does a hexagon have?', options: ['5', '6', '7', '8'], answer: 1, difficulty: 'easy' },
+    { q: 'What is the chemical symbol for gold?', options: ['Ag', 'Gd', 'Go', 'Au'], answer: 3, difficulty: 'medium' },
+    { q: 'Who wrote Romeo and Juliet?', options: ['Charles Dickens', 'William Shakespeare', 'Jane Austen', 'Mark Twain'], answer: 1, difficulty: 'easy' },
+    { q: 'What is the largest ocean on Earth?', options: ['Atlantic', 'Indian', 'Pacific', 'Arctic'], answer: 2, difficulty: 'easy' },
+    { q: 'How many minutes are in 2 hours?', options: ['60', '90', '120', '180'], answer: 2, difficulty: 'easy' },
+    { q: 'What gas do plants absorb from the air?', options: ['Oxygen', 'Carbon dioxide', 'Nitrogen', 'Hydrogen'], answer: 1, difficulty: 'easy' },
+    { q: 'Which animal is the largest land mammal?', options: ['Giraffe', 'Hippopotamus', 'African elephant', 'Polar bear'], answer: 2, difficulty: 'medium' },
+    { q: 'What is 15 + 27?', options: ['40', '41', '42', '43'], answer: 2, difficulty: 'easy' },
+    { q: 'Which language is spoken in Brazil?', options: ['Spanish', 'Portuguese', 'French', 'Italian'], answer: 1, difficulty: 'easy' },
+    { q: 'What is the smallest prime number?', options: ['0', '1', '2', '3'], answer: 2, difficulty: 'medium' },
+    { q: 'Which instrument has 88 keys?', options: ['Guitar', 'Piano', 'Violin', 'Harp'], answer: 1, difficulty: 'easy' },
+    { q: 'What is the capital of Australia?', options: ['Sydney', 'Melbourne', 'Canberra', 'Perth'], answer: 2, difficulty: 'medium' },
+    { q: 'How many days are in a leap year?', options: ['364', '365', '366', '367'], answer: 2, difficulty: 'easy' },
+    { q: 'What is the main ingredient in guacamole?', options: ['Tomato', 'Avocado', 'Onion', 'Lime'], answer: 1, difficulty: 'easy' },
+    { q: 'Which metal is liquid at room temperature?', options: ['Iron', 'Mercury', 'Copper', 'Aluminium'], answer: 1, difficulty: 'medium' },
+    { q: 'What is the largest hot desert in the world?', options: ['Gobi', 'Sahara', 'Arabian', 'Kalahari'], answer: 1, difficulty: 'medium' },
+    { q: 'How many colours are in a rainbow?', options: ['5', '6', '7', '8'], answer: 2, difficulty: 'easy' },
+    { q: 'Which organ pumps blood around the human body?', options: ['Liver', 'Heart', 'Lung', 'Brain'], answer: 1, difficulty: 'easy' },
+    { q: 'What is the square root of 144?', options: ['11', '12', '14', '16'], answer: 1, difficulty: 'medium' },
+    { q: 'Which country is home to the kangaroo?', options: ['India', 'Australia', 'Kenya', 'Brazil'], answer: 1, difficulty: 'easy' },
+    { q: 'What do bees produce?', options: ['Milk', 'Honey', 'Silk', 'Wool'], answer: 1, difficulty: 'easy' },
+    { q: 'Which season follows summer?', options: ['Winter', 'Autumn', 'Spring', 'Summer'], answer: 1, difficulty: 'easy' }
+  ];
+
+  var QUESTIONS_PER_GAME = 10;
+  var BEST_KEY = 'quiz-trainer-best';
+
+  var startCard = document.getElementById('start-card');
+  var quizCard = document.getElementById('quiz-card');
+  var resultCard = document.getElementById('result-card');
+  var startBtn = document.getElementById('start-btn');
+  var againBtn = document.getElementById('again-btn');
+  var nextBtn = document.getElementById('next-btn');
+  var qnumEl = document.getElementById('qnum');
+  var scoreEl = document.getElementById('score');
+  var streakEl = document.getElementById('streak');
+  var questionEl = document.getElementById('question');
+  var optionsEl = document.getElementById('options');
+  var feedbackEl = document.getElementById('feedback');
+  var finalScoreEl = document.getElementById('final-score');
+  var finalMsgEl = document.getElementById('final-message');
+  var bestLineEl = document.getElementById('best-line');
+  var bestLineStartEl = document.getElementById('best-line-start');
+
+  var bank = BUNDLED;
+  var game = [];
+  var index = 0, score = 0, streak = 0, bestStreak = 0, answered = false;
+
+  function getBest() {
+    try { return parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; }
+    catch (e) { return 0; }
+  }
+
+  function showBest() {
+    var best = getBest();
+    var line = best > 0 ? 'Best score on this device: ' + best + ' / ' + QUESTIONS_PER_GAME : '';
+    bestLineStartEl.textContent = line;
+  }
+  showBest();
+
+  // Try the API first (live site / Pages Functions). Fall back to the bundled bank.
+  function loadBank() {
+    return fetch('/api/quiz/questions')
+      .then(function (res) { if (!res.ok) throw new Error('bad status'); return res.json(); })
+      .then(function (data) {
+        if (data && Array.isArray(data.questions) && data.questions.length >= 10) {
+          bank = data.questions.map(function (item) {
+            return { q: item.question, options: item.options, answer: item.answer, difficulty: item.difficulty || 'easy' };
+          });
+        }
+      })
+      .catch(function () { /* offline / local file: use bundled bank */ });
+  }
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function updateHud() {
+    qnumEl.textContent = Math.min(index + 1, QUESTIONS_PER_GAME) + ' / ' + QUESTIONS_PER_GAME;
+    scoreEl.textContent = score;
+    streakEl.textContent = streak;
+  }
+
+  function showQuestion() {
+    answered = false;
+    var item = game[index];
+    updateHud();
+    feedbackEl.textContent = '';
+    feedbackEl.className = 'feedback';
+    nextBtn.disabled = true;
+    questionEl.textContent = item.q;
+    optionsEl.innerHTML = '';
+    item.options.forEach(function (text, i) {
+      var btn = document.createElement('button');
+      btn.className = 'opt';
+      btn.type = 'button';
+      btn.textContent = text;
+      btn.addEventListener('click', function () { pick(btn, i); });
+      optionsEl.appendChild(btn);
+    });
+  }
+
+  function pick(btn, i) {
+    if (answered) return;
+    answered = true;
+    var item = game[index];
+    var buttons = optionsEl.querySelectorAll('.opt');
+    buttons.forEach(function (b, bi) {
+      b.disabled = true;
+      if (bi === item.answer) b.classList.add('correct');
+    });
+    if (i === item.answer) {
+      score++;
+      streak++;
+      bestStreak = Math.max(bestStreak, streak);
+      feedbackEl.textContent = 'Correct.';
+      feedbackEl.className = 'feedback good';
+    } else {
+      btn.classList.add('wrong');
+      streak = 0;
+      feedbackEl.textContent = 'Not quite — the answer is ' + item.options[item.answer] + '.';
+      feedbackEl.className = 'feedback bad';
+    }
+    updateHud();
+    nextBtn.textContent = index === QUESTIONS_PER_GAME - 1 ? 'See results →' : 'Next →';
+    nextBtn.disabled = false;
+  }
+
+  nextBtn.addEventListener('click', function () {
+    index++;
+    if (index >= QUESTIONS_PER_GAME) { showResult(); return; }
+    showQuestion();
+  });
+
+  function showResult() {
+    quizCard.hidden = true;
+    resultCard.hidden = false;
+    finalScoreEl.textContent = score;
+    var msg;
+    if (score === QUESTIONS_PER_GAME) msg = 'Perfect score. Outstanding.';
+    else if (score >= 7) msg = 'Great work — nearly perfect.';
+    else if (score >= 4) msg = 'Good start. Play again and beat it.';
+    else msg = 'Keep going — every game teaches you something new.';
+    finalMsgEl.textContent = msg;
+    var best = getBest();
+    if (score > best) {
+      try { localStorage.setItem(BEST_KEY, String(score)); } catch (e) {}
+      bestLineEl.textContent = 'New best score: ' + score + ' / ' + QUESTIONS_PER_GAME + ' (best streak this game: ' + bestStreak + ')';
+    } else {
+      bestLineEl.textContent = 'Best score on this device: ' + best + ' / ' + QUESTIONS_PER_GAME + ' (best streak this game: ' + bestStreak + ')';
+    }
+  }
+
+  function startGame() {
+    game = shuffle(bank).slice(0, QUESTIONS_PER_GAME);
+    index = 0; score = 0; streak = 0; bestStreak = 0;
+    startCard.hidden = true;
+    resultCard.hidden = true;
+    quizCard.hidden = false;
+    showQuestion();
+  }
+
+  startBtn.addEventListener('click', function () {
+    startBtn.disabled = true;
+    startBtn.textContent = 'Loading questions…';
+    loadBank().then(function () {
+      startBtn.disabled = false;
+      startBtn.textContent = 'Start quiz';
+      startGame();
+    });
+  });
+
+  againBtn.addEventListener('click', function () { startGame(); });
+})();
+</script>
+</body>
+</html>

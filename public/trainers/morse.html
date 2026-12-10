@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Morse Code Trainer — Experience Hub</title>
+<meta name="description" content="Learn Morse code by ear. Tap any letter to hear its code, then test yourself in a 10-round quiz. Free, in your browser.">
+<style>
+  :root {
+    --accent: #0f766e;
+    --accent-dark: #115e59;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --bg: #ffffff;
+    --surface: #f1f5f9;
+    --border: #e2e8f0;
+    --good: #15803d;
+    --bad: #b91c1c;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink); background: var(--bg); line-height: 1.5;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+  header { border-bottom: 1px solid var(--border); padding: 16px 0; }
+  header .wrap { display: flex; align-items: center; gap: 16px; }
+  .logo { font-size: 20px; font-weight: 800; color: var(--ink); text-decoration: none; }
+  .logo span { color: var(--accent); }
+  .back { font-size: 14px; color: var(--muted); text-decoration: none; }
+  .back:hover { color: var(--accent); }
+  main { padding: 28px 0 40px; }
+  h1 { font-size: 28px; margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: 16px; margin-bottom: 20px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+  .tab {
+    padding: 10px 18px; font-size: 15px; font-weight: 700; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--ink);
+  }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .morse-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .morse-btn {
+    padding: 12px 8px; font-size: 15px; cursor: pointer; text-align: center;
+    border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--ink);
+  }
+  .morse-btn:hover { border-color: var(--accent); }
+  .morse-btn.playing { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .morse-btn .letter { font-size: 20px; font-weight: 800; display: block; }
+  .morse-btn .code { font-size: 14px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 1px; }
+  .morse-btn.playing .code { color: #ccfbf1; }
+  .play-box { margin-top: 20px; border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; background: var(--surface); }
+  .play-box h2 { font-size: 16px; margin-bottom: 8px; }
+  .play-box p { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
+  .play-row { display: flex; gap: 8px; }
+  .play-row input {
+    flex: 1; min-width: 0; padding: 11px 12px; font-size: 16px;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--ink);
+  }
+  .btn {
+    padding: 11px 18px; font-size: 15px; font-weight: 700; cursor: pointer;
+    border: none; border-radius: 8px; background: var(--accent); color: #fff;
+  }
+  .btn:hover { background: var(--accent-dark); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .btn.ghost { background: var(--bg); color: var(--accent); border: 1px solid var(--accent); }
+  .btn.ghost:hover { background: #f0fdfa; }
+  .quiz-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .quiz-top { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+  .quiz-top strong { color: var(--ink); }
+  .hear-row { text-align: center; margin-bottom: 16px; }
+  .hear-row .btn { font-size: 17px; padding: 14px 26px; }
+  .heard-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 20px; letter-spacing: 3px; min-height: 30px; margin-top: 10px; color: var(--muted); }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opt {
+    padding: 16px; font-size: 22px; font-weight: 800; cursor: pointer; text-align: center;
+    border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--ink);
+  }
+  .opt:hover:not(:disabled) { border-color: var(--accent); }
+  .opt:disabled { cursor: default; }
+  .opt.correct { background: #dcfce7; border-color: var(--good); color: var(--good); }
+  .opt.wrong { background: #fee2e2; border-color: var(--bad); color: var(--bad); }
+  .feedback { margin-top: 16px; font-size: 16px; min-height: 24px; }
+  .feedback.good { color: var(--good); font-weight: 700; }
+  .feedback.bad { color: var(--bad); font-weight: 700; }
+  .next-row { margin-top: 12px; text-align: right; }
+  .result { text-align: center; padding: 16px 0; }
+  .result h2 { font-size: 24px; margin-bottom: 8px; }
+  .result p { color: var(--muted); margin-bottom: 6px; }
+  .result .big { font-size: 40px; font-weight: 800; color: var(--accent); }
+  .best { font-size: 14px; color: var(--muted); margin-top: 12px; }
+  footer { border-top: 1px solid var(--border); padding: 20px 0 32px; color: var(--muted); font-size: 14px; }
+  @media (max-width: 480px) {
+    h1 { font-size: 24px; }
+    .options { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="back" href="/">← Hub</a>
+    <a class="logo" href="/">Experience<span>Hub</span></a>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Morse Code Trainer</h1>
+  <p class="sub">Learn the Morse alphabet by ear. A dot is a short beep, a dash is a long beep.</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tab-learn" role="tab" aria-selected="true">Learn</button>
+    <button class="tab" id="tab-quiz" role="tab" aria-selected="false">Quiz</button>
+  </div>
+
+  <!-- LEARN -->
+  <section class="panel active" id="panel-learn" role="tabpanel">
+    <div class="morse-grid" id="morse-grid"></div>
+    <div class="play-box">
+      <h2>Play your own text</h2>
+      <p>Type letters and numbers, then press play to hear the whole message in Morse code.</p>
+      <div class="play-row">
+        <input id="play-text" type="text" placeholder="Try: SOS" maxlength="40" aria-label="Text to play in Morse code">
+        <button class="btn" id="play-text-btn">Play</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUIZ -->
+  <section class="panel" id="panel-quiz" role="tabpanel">
+    <div class="quiz-card" id="quiz-card">
+      <div class="quiz-top">
+        <span>Round <strong id="round">1 / 10</strong></span>
+        <span>Score <strong id="score">0</strong></span>
+        <span>Streak <strong id="streak">0</strong></span>
+      </div>
+      <div class="hear-row">
+        <button class="btn" id="hear-btn">▶ Hear the code</button>
+        <div class="heard-code" id="heard-code" aria-live="polite"></div>
+      </div>
+      <div class="options" id="options"></div>
+      <p class="feedback" id="feedback" aria-live="polite"></p>
+      <div class="next-row">
+        <button class="btn ghost" id="next-btn" disabled>Next →</button>
+      </div>
+    </div>
+    <div class="quiz-card result" id="result-card" hidden>
+      <h2>Quiz finished</h2>
+      <p class="big"><span id="final-score">0</span> / 10</p>
+      <p id="final-message"></p>
+      <p class="best" id="best-line"></p>
+      <button class="btn" id="again-btn" style="margin-top: 12px;">Play again</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    Morse Code Trainer — free, in your browser. Sound is generated live, no audio files. Your best score is saved on this device only.
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var MORSE = {
+    A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.',
+    G: '--.', H: '....', I: '..', J: '.---', K: '-.-', L: '.-..',
+    M: '--', N: '-.', O: '---', P: '.--.', Q: '--.-', R: '.-.',
+    S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-',
+    Y: '-.--', Z: '--..',
+    '0': '-----', '1': '.----', '2': '..---', '3': '...--', '4': '....-',
+    '5': '.....', '6': '-....', '7': '--...', '8': '---..', '9': '----.'
+  };
+  var LETTERS = Object.keys(MORSE);
+
+  /* ---------- Sound (WebAudio, no files) ---------- */
+  var audioCtx = null;
+  var UNIT = 80;      // one dot = 80 ms
+  var FREQ = 600;     // beep tone, Hz
+
+  function ctx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function beep(at, dur) {
+    var ac = ctx();
+    var osc = ac.createOscillator();
+    var gain = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = FREQ;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(0.5, at + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + dur / 1000);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(at);
+    osc.stop(at + dur / 1000 + 0.02);
+  }
+
+  // Play one Morse code string. Returns total duration in ms.
+  function playCode(code) {
+    var ac = ctx();
+    var t = ac.currentTime + 0.05;
+    for (var i = 0; i < code.length; i++) {
+      var dur = code[i] === '.' ? UNIT : UNIT * 3;
+      beep(t, dur);
+      t += dur / 1000 + UNIT / 1000; // element gap
+    }
+    return (t - ac.currentTime) * 1000;
+  }
+
+  function playText(text) {
+    var ac = ctx();
+    var t = ac.currentTime + 0.05;
+    var clean = text.toUpperCase().replace(/[^A-Z0-9 ]/g, '');
+    for (var i = 0; i < clean.length; i++) {
+      var ch = clean[i];
+      if (ch === ' ') { t += UNIT * 7 / 1000; continue; }
+      var code = MORSE[ch];
+      if (!code) continue;
+      for (var j = 0; j < code.length; j++) {
+        var dur = code[j] === '.' ? UNIT : UNIT * 3;
+        beep(t, dur);
+        t += dur / 1000 + UNIT / 1000;
+      }
+      t += UNIT * 2 / 1000; // letter gap (1 unit already added)
+    }
+    return (t - ac.currentTime) * 1000;
+  }
+
+  /* ---------- Tabs ---------- */
+  var tabLearn = document.getElementById('tab-learn');
+  var tabQuiz = document.getElementById('tab-quiz');
+  var panelLearn = document.getElementById('panel-learn');
+  var panelQuiz = document.getElementById('panel-quiz');
+
+  function showTab(which) {
+    var learn = which === 'learn';
+    tabLearn.classList.toggle('active', learn);
+    tabQuiz.classList.toggle('active', !learn);
+    tabLearn.setAttribute('aria-selected', learn);
+    tabQuiz.setAttribute('aria-selected', !learn);
+    panelLearn.classList.toggle('active', learn);
+    panelQuiz.classList.toggle('active', !learn);
+    if (!learn) startQuiz();
+  }
+  tabLearn.addEventListener('click', function () { showTab('learn'); });
+  tabQuiz.addEventListener('click', function () { showTab('quiz'); });
+
+  /* ---------- Learn mode ---------- */
+  var grid = document.getElementById('morse-grid');
+  LETTERS.forEach(function (ch) {
+    var btn = document.createElement('button');
+    btn.className = 'morse-btn';
+    btn.type = 'button';
+    btn.setAttribute('aria-label', 'Letter ' + ch + ', Morse code ' + MORSE[ch].split('').join(' '));
+    btn.innerHTML = '<span class="letter">' + ch + '</span><span class="code">' + MORSE[ch] + '</span>';
+    btn.addEventListener('click', function () {
+      btn.classList.add('playing');
+      var dur = playCode(MORSE[ch]);
+      setTimeout(function () { btn.classList.remove('playing'); }, dur);
+    });
+    grid.appendChild(btn);
+  });
+
+  var playTextInput = document.getElementById('play-text');
+  var playTextBtn = document.getElementById('play-text-btn');
+  playTextBtn.addEventListener('click', function () {
+    var text = playTextInput.value.trim();
+    if (!text) { playTextInput.focus(); return; }
+    playTextBtn.disabled = true;
+    var dur = playText(text);
+    setTimeout(function () { playTextBtn.disabled = false; }, dur);
+  });
+  playTextInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') playTextBtn.click();
+  });
+
+  /* ---------- Quiz mode ---------- */
+  var BEST_KEY = 'morse-trainer-best';
+  var ROUNDS = 10;
+  var round = 0, score = 0, streak = 0, bestStreak = 0, answer = null, answered = false;
+
+  var roundEl = document.getElementById('round');
+  var scoreEl = document.getElementById('score');
+  var streakEl = document.getElementById('streak');
+  var hearBtn = document.getElementById('hear-btn');
+  var heardCodeEl = document.getElementById('heard-code');
+  var optionsEl = document.getElementById('options');
+  var feedbackEl = document.getElementById('feedback');
+  var nextBtn = document.getElementById('next-btn');
+  var quizCard = document.getElementById('quiz-card');
+  var resultCard = document.getElementById('result-card');
+  var finalScoreEl = document.getElementById('final-score');
+  var finalMsgEl = document.getElementById('final-message');
+  var bestLineEl = document.getElementById('best-line');
+  var againBtn = document.getElementById('again-btn');
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function updateHud() {
+    roundEl.textContent = Math.min(round, ROUNDS) + ' / ' + ROUNDS;
+    scoreEl.textContent = score;
+    streakEl.textContent = streak;
+  }
+
+  function newRound() {
+    answered = false;
+    round++;
+    if (round > ROUNDS) { showResult(); return; }
+    updateHud();
+    feedbackEl.textContent = '';
+    feedbackEl.className = 'feedback';
+    heardCodeEl.textContent = '';
+    nextBtn.disabled = true;
+    answer = LETTERS[Math.floor(Math.random() * LETTERS.length)];
+    var choices = shuffle([answer].concat(shuffle(LETTERS.filter(function (c) { return c !== answer; })).slice(0, 3)));
+    optionsEl.innerHTML = '';
+    choices.forEach(function (ch) {
+      var btn = document.createElement('button');
+      btn.className = 'opt';
+      btn.type = 'button';
+      btn.textContent = ch;
+      btn.addEventListener('click', function () { pick(btn, ch); });
+      optionsEl.appendChild(btn);
+    });
+  }
+
+  function pick(btn, ch) {
+    if (answered) return;
+    answered = true;
+    heardCodeEl.textContent = MORSE[answer];
+    var buttons = optionsEl.querySelectorAll('.opt');
+    buttons.forEach(function (b) {
+      b.disabled = true;
+      if (b.textContent === answer) b.classList.add('correct');
+    });
+    if (ch === answer) {
+      score++;
+      streak++;
+      bestStreak = Math.max(bestStreak, streak);
+      feedbackEl.textContent = 'Correct — ' + answer + ' is ' + MORSE[answer];
+      feedbackEl.className = 'feedback good';
+    } else {
+      btn.classList.add('wrong');
+      streak = 0;
+      feedbackEl.textContent = 'Not quite — that was ' + answer + ' (' + MORSE[answer] + ').';
+      feedbackEl.className = 'feedback bad';
+    }
+    updateHud();
+    nextBtn.disabled = false;
+  }
+
+  hearBtn.addEventListener('click', function () {
+    if (!answer) return;
+    hearBtn.disabled = true;
+    var dur = playCode(MORSE[answer]);
+    setTimeout(function () { hearBtn.disabled = false; }, dur);
+  });
+
+  nextBtn.addEventListener('click', function () { newRound(); });
+
+  function showResult() {
+    quizCard.hidden = true;
+    resultCard.hidden = false;
+    finalScoreEl.textContent = score;
+    var msg;
+    if (score === ROUNDS) msg = 'Perfect score. You are ready for the radio.';
+    else if (score >= 7) msg = 'Great work — a little more practice and you will have it.';
+    else if (score >= 4) msg = 'Good start. Use the Learn tab to practise the tricky letters.';
+    else msg = 'Keep going. Learn a few letters at a time in the Learn tab, then try again.';
+    finalMsgEl.textContent = msg;
+    var best = 0;
+    try {
+      best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+      if (score > best) {
+        best = score;
+        localStorage.setItem(BEST_KEY, String(best));
+        bestLineEl.textContent = 'New best score: ' + best + ' / ' + ROUNDS + ' (best streak this quiz: ' + bestStreak + ')';
+      } else {
+        bestLineEl.textContent = 'Best score on this device: ' + best + ' / ' + ROUNDS + ' (best streak this quiz: ' + bestStreak + ')';
+      }
+    } catch (e) {
+      bestLineEl.textContent = 'Best streak this quiz: ' + bestStreak;
+    }
+  }
+
+  function startQuiz() {
+    round = 0; score = 0; streak = 0; bestStreak = 0;
+    quizCard.hidden = false;
+    resultCard.hidden = true;
+    newRound();
+  }
+
+  againBtn.addEventListener('click', function () { startQuiz(); });
+
+  // Start the first quiz only when the Quiz tab is opened.
+})();
+</script>
+</body>
+</html>

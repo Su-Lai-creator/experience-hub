@@ -1,0 +1,24 @@
+# Experience Hub — Cloudflare configuration
+#
+# Deploy target: Cloudflare Pages (static files in public/ + Functions in functions/).
+# The API also lives in src/worker.js as a standalone Worker for local testing
+# and for the Pages Functions wrappers to import from.
+
+name = "experience-hub"
+compatibility_date = "2026-12-10"
+
+# Pages build output directory (set the same in the Cloudflare dashboard:
+# Pages project -> Settings -> Builds & deployments -> Build output directory).
+pages_build_output_dir = "public"
+
+# D1 database binding. The quiz API reads questions from this database
+# when it is bound, and falls back to the bundled question set when it is not.
+[[d1_databases]]
+binding = "DB"
+database_name = "experience-hub-db"
+# TODO: REPLACE_ME — paste the real database_id here.
+# Produce it with this command (free, no card needed; run `npx wrangler login` first):
+#   npx wrangler d1 create experience-hub-db
+# The command prints a database_id. Copy it into the line below, commit, push,
+# and redeploy. Until then the site works from the bundled question set.
+database_id = "REPLACE_ME"
