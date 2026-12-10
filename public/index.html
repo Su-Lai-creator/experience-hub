@@ -1,159 +1,239 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Experience Hub — Free Interactive Experiences</title>
-<meta name="description" content="Free interactive web experiences you can use in your browser: Morse Code Trainer, Quiz Trainer, and more coming soon. No sign-up, no cost.">
+<title>Experience Hub — Free Tools With Weight</title>
+<meta name="description" content="Free tools that do real work in your browser: QR Code Generator, Book of Shapes, 3D Rover, plus trainers. No sign-up, no downloads, no cost.">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js" defer></script>
 <style>
-  :root {
-    --accent: #0f766e;
-    --accent-dark: #115e59;
-    --ink: #1e293b;
-    --muted: #64748b;
-    --bg: #ffffff;
-    --surface: #f1f5f9;
-    --border: #e2e8f0;
-    --radius: 12px;
+  .hero { padding: var(--space-8) 0 var(--space-6); }
+  .kicker {
+    font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--color-accent-text); margin-bottom: var(--space-4);
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    color: var(--ink);
-    background: var(--bg);
-    line-height: 1.5;
+  .hero h1 {
+    font-family: var(--font-display); font-weight: 900;
+    font-size: clamp(2.75rem, 8vw, 6rem); line-height: 0.98; letter-spacing: -0.04em;
+    margin-bottom: var(--space-4); max-width: 12ch;
   }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
-  header { border-bottom: 1px solid var(--border); padding: 16px 0; }
-  header .wrap { display: flex; align-items: center; justify-content: space-between; }
-  .logo { font-size: 20px; font-weight: 800; color: var(--ink); text-decoration: none; }
-  .logo span { color: var(--accent); }
-  .tag { font-size: 13px; color: var(--muted); }
-  .hero { padding: 40px 0 24px; }
-  .hero h1 { font-size: 32px; line-height: 1.2; margin-bottom: 8px; }
-  .hero p { font-size: 17px; color: var(--muted); max-width: 560px; }
-  .search { margin: 8px 0 24px; }
-  .search input {
-    width: 100%; padding: 12px 14px; font-size: 16px;
-    border: 1px solid var(--border); border-radius: var(--radius);
-    background: var(--bg); color: var(--ink);
+  .hero h1 em { font-style: normal; color: var(--color-accent-text); }
+  .hero p { font-size: 18px; color: var(--color-muted-text); max-width: 600px; }
+  .hero-meta {
+    margin-top: var(--space-5); font-size: 14px; color: var(--color-muted-text);
+    display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center;
   }
-  .search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; padding-bottom: 40px; }
-  .card {
-    border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 20px; background: var(--bg); text-decoration: none; color: var(--ink);
-    display: flex; flex-direction: column; gap: 8px;
+  .hero-meta b { color: var(--color-text); }
+  .hero-meta .dot { color: var(--color-border); }
+  .search { margin: var(--space-5) 0 var(--space-6); }
+  .search input { max-width: 560px; }
+
+  /* Bento grid (style #39): 4 cols, varied spans, radius 24, hover 1.02. */
+  .bento {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: minmax(180px, auto); gap: var(--space-4);
+    padding-bottom: var(--space-7);
   }
-  a.card:hover { border-color: var(--accent); }
-  .card .icon { width: 44px; height: 44px; border-radius: 10px; background: var(--surface); display: flex; align-items: center; justify-content: center; }
-  .card h2 { font-size: 18px; }
-  .card p { font-size: 15px; color: var(--muted); flex: 1; }
-  .card .cta { font-weight: 700; color: var(--accent); font-size: 15px; }
-  .card.soon { background: var(--surface); }
+  .tool-card {
+    border: 1px solid var(--card-border); border-radius: var(--radius-xl);
+    background: var(--card-bg); color: var(--color-text); text-decoration: none;
+    padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2);
+    transition: transform var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard);
+  }
+  a.tool-card:hover { transform: scale(1.02); border-color: var(--color-accent); }
+  .tool-card.span-2 { grid-column: span 2; }
+  .tool-card .icon {
+    width: 48px; height: 48px; border-radius: var(--radius-lg);
+    background: var(--color-surface); display: flex; align-items: center; justify-content: center;
+    flex: none;
+  }
+  .tool-card h2 { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+  .tool-card p { font-size: 15px; color: var(--color-muted-text); flex: 1; }
+  .tool-card .cta { font-weight: 700; color: var(--color-accent-text); font-size: 15px; }
+  .tool-card.soon { background: var(--color-surface); }
+  .tool-card.soon h2 { color: var(--color-muted-text); }
   .badge {
     display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
-    text-transform: uppercase; color: var(--accent-dark);
-    background: #ccfbf1; border-radius: 999px; padding: 3px 10px; align-self: flex-start;
+    text-transform: uppercase; color: var(--badge-text);
+    background: var(--badge-bg); border-radius: var(--radius-pill);
+    padding: 3px 10px; align-self: flex-start;
   }
-  .badge.soon { color: var(--muted); background: #e2e8f0; }
-  .empty { display: none; color: var(--muted); padding: 24px 0; }
-  footer { border-top: 1px solid var(--border); padding: 20px 0 32px; color: var(--muted); font-size: 14px; }
-  @media (max-width: 480px) {
-    .hero h1 { font-size: 26px; }
-    .tag { display: none; }
+  .badge.soon { color: var(--badge-soon-text); background: var(--badge-soon-bg); }
+
+  .section-head {
+    display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap;
+    border-top: 1px solid var(--color-border); padding-top: var(--space-5);
+    margin-bottom: var(--space-4);
+  }
+  .section-head h2 { font-family: var(--font-display); font-size: 28px; font-weight: 700; }
+  .section-head p { color: var(--color-muted-text); font-size: 15px; }
+
+  /* Trainers row: two smaller cards, same tokens. */
+  .trainers {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-4);
+    padding-bottom: var(--space-7);
+  }
+  .empty { display: none; color: var(--color-muted-text); padding: var(--space-5) 0; }
+
+  @media (max-width: 720px) {
+    .bento { grid-template-columns: repeat(2, 1fr); }
+    .tool-card.span-2 { grid-column: span 2; }
+    .trainers { grid-template-columns: 1fr; }
+    .hero h1 { font-size: clamp(2.5rem, 11vw, 4rem); }
+  }
+  @media (max-width: 400px) {
+    .site-tag { display: none; }
   }
 </style>
 </head>
 <body>
-<header>
+<header class="site-header">
   <div class="wrap">
     <a class="logo" href="/">Experience<span>Hub</span></a>
-    <span class="tag">Free interactive experiences, in your browser</span>
+    <span class="site-tag">Free tools with weight, in your browser</span>
+    <button class="theme-toggle" type="button" aria-label="Switch to light mode" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <g class="sun">
+          <circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"></circle>
+          <line x1="12" y1="2" x2="12" y2="4.5"></line>
+          <line x1="12" y1="19.5" x2="12" y2="22"></line>
+          <line x1="2" y1="12" x2="4.5" y2="12"></line>
+          <line x1="19.5" y1="12" x2="22" y2="12"></line>
+          <line x1="4.9" y1="4.9" x2="6.7" y2="6.7"></line>
+          <line x1="17.3" y1="17.3" x2="19.1" y2="19.1"></line>
+          <line x1="4.9" y1="19.1" x2="6.7" y2="17.3"></line>
+          <line x1="17.3" y1="6.7" x2="19.1" y2="4.9"></line>
+        </g>
+        <g class="moon">
+          <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" fill="currentColor" stroke="none"></path>
+        </g>
+      </svg>
+    </button>
   </div>
 </header>
 
 <main class="wrap">
   <section class="hero">
-    <h1>Do something, don't just read about it.</h1>
-    <p>Small free interactive experiences that run entirely in your browser. No sign-up, no downloads, no cost. Pick one and try it.</p>
+    <p class="kicker">Free tools · No sign-up · No downloads</p>
+    <h1>Tools with <em>weight.</em></h1>
+    <p>Real tools that do real work, right in your browser. Generate a QR code, grow a gallery of generative shapes, drive a rover across Mars. Nothing to install, nothing to pay.</p>
+    <p class="hero-meta"><b>3 live tools</b><span class="dot">·</span><b>2 trainers</b><span class="dot">·</span><span>100% free</span><span class="dot">·</span><span>0 sign-up</span></p>
   </section>
 
   <div class="search">
-    <input id="search" type="search" placeholder="Search experiences…" aria-label="Search experiences">
+    <input class="input" id="search" type="search" placeholder="Search tools…" aria-label="Search tools">
   </div>
 
-  <section class="grid" id="grid">
-    <a class="card" href="/trainers/morse.html" data-name="morse code trainer learn quiz dots dashes">
+  <section class="bento" id="grid">
+    <a class="tool-card span-2" href="/tools/qr.html" data-name="qr code generator barcode link url wifi">
       <div class="icon" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6" fill="#0f766e" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="#0f766e" stroke="none"/><path d="M17 12h4"/></svg>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M21 21v.01M18 18h3v3h-3z"/></svg>
       </div>
       <span class="badge">Live</span>
-      <h2>Morse Code Trainer</h2>
-      <p>Learn the Morse alphabet by ear. Tap any letter to hear its code, then test yourself in a 10-round quiz.</p>
-      <span class="cta">Try it →</span>
+      <h2>QR Code Generator</h2>
+      <p>Turn any link or text into a crisp QR code. Pick the size and error correction, then download it as PNG or SVG — free, private, nothing leaves your browser.</p>
+      <span class="cta">Open →</span>
     </a>
 
-    <a class="card" href="/trainers/quiz.html" data-name="quiz trainer general knowledge questions score">
+    <a class="tool-card span-2" href="/tools/shapes.html" data-name="book of shapes generative art svg canvas design">
       <div class="icon" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9.5a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4"/><circle cx="12" cy="18" r="0.5" fill="#0f766e"/></svg>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><rect x="8" y="8" width="8" height="8" rx="1" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg>
       </div>
       <span class="badge">Live</span>
-      <h2>Quiz Trainer</h2>
-      <p>General-knowledge questions, four choices, ten rounds. Build your streak and beat your best score.</p>
-      <span class="cta">Try it →</span>
+      <h2>Book of Shapes</h2>
+      <p>Generative shape art from a seed. Shuffle the composition, switch palettes, tune the detail — then save a piece to the gallery or download it as SVG or PNG.</p>
+      <span class="cta">Open →</span>
     </a>
 
-    <div class="card soon" data-name="3d simulator mars rover drive">
+    <a class="tool-card span-2" href="/tools/rover.html" data-name="3d rover mars terrain explorer drive simulator">
       <div class="icon" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5z"/><path d="M12 22V12"/></svg>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5z"/><path d="M12 22V12"/></svg>
+      </div>
+      <span class="badge">Live</span>
+      <h2>3D Rover</h2>
+      <p>Drive a rover across a procedural Mars terrain in 3D. WASD or touch controls, chase, top and orbit cameras, live speed and position readout.</p>
+      <span class="cta">Open →</span>
+    </a>
+
+    <div class="tool-card" data-name="pdf tools merge split compress convert edit">
+      <div class="icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg>
       </div>
       <span class="badge soon">Coming soon</span>
-      <h2>3D Simulator</h2>
-      <p>Drive a rover, explore a scene, play with a model in 3D — right in the browser.</p>
+      <h2>PDF Tools</h2>
+      <p>Merge, split and compress PDFs entirely in your browser.</p>
     </div>
 
-    <div class="card soon" data-name="virtual lab arduino electronics circuits">
+    <div class="tool-card" data-name="human atlas anatomy body 3d eye">
       <div class="icon" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v5.5L4.5 18a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 8.5V3"/><path d="M7.5 14h9"/></svg>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>
       </div>
       <span class="badge soon">Coming soon</span>
-      <h2>Virtual Lab</h2>
-      <p>Assemble and wire electronics on a virtual workbench. No hardware needed.</p>
+      <h2>Human Atlas</h2>
+      <p>Layered anatomy you can peel apart, system by system.</p>
     </div>
 
-    <div class="card soon" data-name="daily challenge leaderboard">
+    <div class="tool-card span-2" data-name="circuit lab electronics wiring simulator">
       <div class="icon" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9h18"/></svg>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v5.5L4.5 18a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 8.5V3"/><path d="M7.5 14h9"/></svg>
+      </div>
+      <span class="badge soon">Coming soon</span>
+      <h2>Circuit Lab</h2>
+      <p>Wire circuits and watch the current flow — batteries, bulbs, switches, motors.</p>
+    </div>
+
+    <div class="tool-card span-2" data-name="daily challenge leaderboard">
+      <div class="icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9h18"/></svg>
       </div>
       <span class="badge soon">Coming soon</span>
       <h2>Daily Challenge</h2>
-      <p>One fresh challenge every day. Come back tomorrow for a new one.</p>
-    </div>
-
-    <div class="card soon" data-name="live quiz room play together multiplayer">
-      <div class="icon" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 8.5a3 3 0 1 1 2.5 4.6M17.5 14.5a6.5 6.5 0 0 1 4 5.5"/></svg>
-      </div>
-      <span class="badge soon">Coming soon</span>
-      <h2>Live Quiz Room</h2>
-      <p>Play the quiz live with other people, in real time.</p>
+      <p>One fresh challenge every day, with a leaderboard to climb.</p>
     </div>
   </section>
 
-  <p class="empty" id="empty">No experiences match that search yet. Try another word.</p>
+  <div class="section-head">
+    <h2>Trainers</h2>
+    <p>Small skill drills — the originals, still here.</p>
+  </div>
+
+  <section class="trainers" id="trainers">
+    <a class="tool-card" href="/trainers/morse.html" data-name="morse code trainer learn quiz dots dashes">
+      <div class="icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M17 12h4"/></svg>
+      </div>
+      <span class="badge">Live</span>
+      <h2>Morse Code Trainer</h2>
+      <p>Learn the Morse alphabet by ear, then test yourself in a 10-round quiz.</p>
+      <span class="cta">Try it →</span>
+    </a>
+
+    <a class="tool-card" href="/trainers/quiz.html" data-name="quiz trainer general knowledge questions score">
+      <div class="icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9.5a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4"/><circle cx="12" cy="18" r="0.5" fill="currentColor"/></svg>
+      </div>
+      <span class="badge">Live</span>
+      <h2>Quiz Trainer</h2>
+      <p>General-knowledge questions, four choices, ten rounds. Build your streak.</p>
+      <span class="cta">Try it →</span>
+    </a>
+  </section>
+
+  <p class="empty" id="empty">No tools match that search yet. Try another word.</p>
 </main>
 
-<footer>
+<footer class="site-footer">
   <div class="wrap">
-    Experience Hub — free forever. No sign-up, no downloads. Built on Cloudflare's free tier.
+    Experience Hub — free tools with weight. No sign-up, no downloads, nothing leaves your browser unless you save it. Built on Cloudflare's free tier.
   </div>
 </footer>
 
 <script>
   (function () {
     var input = document.getElementById('search');
-    var cards = Array.prototype.slice.call(document.querySelectorAll('#grid .card'));
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.tool-card'));
     var empty = document.getElementById('empty');
     input.addEventListener('input', function () {
       var q = input.value.trim().toLowerCase();

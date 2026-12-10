@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Book of Shapes — Experience Hub</title>
+<meta name="description" content="Generative shape art from a seed. Shuffle the composition, switch palettes, tune the detail — save a piece to the gallery or download it as SVG or PNG.">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js" defer></script>
+<style>
+  main { padding: var(--space-6) 0 var(--space-7); }
+  h1 { font-family: var(--font-display); font-size: clamp(2rem, 6vw, 3.25rem); font-weight: 900; letter-spacing: -0.03em; line-height: 1.05; margin-bottom: var(--space-2); }
+  .sub { color: var(--color-muted-text); font-size: 17px; margin-bottom: var(--space-6); max-width: 620px; }
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: var(--space-5); align-items: start; }
+  .panel { padding: var(--space-5); }
+  .panel h2 { font-size: 18px; margin-bottom: var(--space-4); }
+  .field { margin-bottom: var(--space-4); }
+  .field label { display: block; font-size: 14px; font-weight: 700; margin-bottom: var(--space-2); }
+  .field .value { color: var(--color-muted-text); font-weight: 400; }
+  .seed-row { display: flex; gap: var(--space-2); align-items: center; }
+  .seed-row code {
+    font-family: var(--font-mono); font-size: 15px; padding: 10px 12px;
+    border: 1px solid var(--input-border); border-radius: var(--radius-md);
+    background: var(--input-bg); color: var(--input-text); flex: 1; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
+  .pal-btn {
+    min-height: 44px; border: 1px solid var(--input-border); border-radius: var(--radius-md);
+    background: var(--input-bg); cursor: pointer; padding: 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .pal-btn[aria-pressed="true"] { border-color: var(--color-accent); outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .pal-btn .swatches { display: flex; gap: 3px; }
+  .pal-btn .sw { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.4); }
+  .pal-btn span { font-size: 12px; color: var(--color-muted-text); }
+  input[type="range"] { width: 100%; accent-color: var(--color-accent); min-height: 44px; }
+  .art-wrap { display: flex; flex-direction: column; gap: var(--space-4); }
+  .art-frame {
+    border: 1px solid var(--card-border); border-radius: var(--radius-xl);
+    background: var(--color-card); padding: var(--space-4);
+  }
+  .art-frame canvas { display: block; width: 100%; height: auto; border-radius: var(--radius-md); }
+  .actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+  .note { font-size: 14px; color: var(--color-muted-text); }
+  .note.bad { color: var(--color-bad); font-weight: 700; }
+  .note.good { color: var(--color-good); font-weight: 700; }
+  .gallery { padding-top: var(--space-5); border-top: 1px solid var(--color-border); margin-top: var(--space-2); }
+  .gallery h2 { font-size: 18px; margin-bottom: var(--space-2); }
+  .gallery .note { margin-bottom: var(--space-4); }
+  .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-3); }
+  .saved-piece { border: 1px solid var(--card-border); border-radius: var(--radius-lg); overflow: hidden; background: var(--color-card); }
+  .saved-piece svg { display: block; width: 100%; height: auto; }
+  .saved-piece p { font-size: 12px; color: var(--color-muted-text); padding: 6px 8px; }
+  @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="back" href="/">← Hub</a>
+    <a class="logo" href="/">Experience<span>Hub</span></a>
+    <button class="theme-toggle" type="button" aria-label="Switch to light mode" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <g class="sun"><circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"></circle><line x1="12" y1="2" x2="12" y2="4.5"></line><line x1="12" y1="19.5" x2="12" y2="22"></line><line x1="2" y1="12" x2="4.5" y2="12"></line><line x1="19.5" y1="12" x2="22" y2="12"></line><line x1="4.9" y1="4.9" x2="6.7" y2="6.7"></line><line x1="17.3" y1="17.3" x2="19.1" y2="19.1"></line><line x1="4.9" y1="19.1" x2="6.7" y2="17.3"></line><line x1="17.3" y1="6.7" x2="19.1" y2="4.9"></line></g>
+        <g class="moon"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" fill="currentColor" stroke="none"></path></g>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Book of Shapes</h1>
+  <p class="sub">Generative shape art from a seed. Same seed, same picture — change the seed and the whole composition changes.</p>
+
+  <div class="layout">
+    <section class="panel card">
+      <h2>Compose</h2>
+      <div class="field">
+        <label>Seed</label>
+        <div class="seed-row">
+          <code id="seed-label">#000000</code>
+          <button class="btn" id="regen" type="button">Regenerate</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Palette</label>
+        <div class="palettes" id="palettes" role="group" aria-label="Colour palette"></div>
+      </div>
+      <div class="field">
+        <label for="count">Shapes <span class="value" id="count-val">48</span></label>
+        <input type="range" id="count" min="12" max="120" step="4" value="48">
+      </div>
+      <div class="field">
+        <label for="complexity">Complexity <span class="value" id="complexity-val">5</span></label>
+        <input type="range" id="complexity" min="1" max="10" step="1" value="5">
+      </div>
+      <p class="note">Complexity controls rotation, size range and layering. Higher means busier.</p>
+    </section>
+
+    <section class="art-wrap">
+      <div class="art-frame">
+        <canvas id="art" width="900" height="675" aria-label="Generative shape artwork"></canvas>
+      </div>
+      <div class="actions">
+        <button class="btn" id="dl-svg" type="button">Download SVG</button>
+        <button class="btn ghost" id="dl-png" type="button">Download PNG</button>
+        <button class="btn ghost" id="save" type="button">Save to gallery</button>
+      </div>
+      <p class="note" id="status" aria-live="polite"></p>
+
+      <section class="gallery" aria-label="Saved pieces">
+        <h2>Saved pieces</h2>
+        <p class="note" id="gallery-note">Pieces saved by visitors, newest first.</p>
+        <div class="gallery-grid" id="gallery"></div>
+      </section>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    Book of Shapes — free, in your browser. Every picture comes from a seed; share the seed and anyone can recreate it.
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var W = 900, H = 675;
+
+  /* Palettes: background + 4 drawing colours each. These are artwork
+     palettes (the art's own colours), separate from the UI tokens. */
+  var PALETTES = [
+    { name: 'Ember', bg: '#0f0f23', colors: ['#f97316', '#312e81', '#f8fafc', '#f59e0b'] },
+    { name: 'Dune', bg: '#f5efe6', colors: ['#c2410c', '#d9a066', '#6b7c5e', '#1c1917'] },
+    { name: 'Lagoon', bg: '#0f172a', colors: ['#2dd4bf', '#67e8f9', '#fb7185', '#f8fafc'] },
+    { name: 'Mono', bg: '#fafaf9', colors: ['#0f0f23', '#94a3b8', '#f97316', '#e2e8f0'] }
+  ];
+
+  var canvas = document.getElementById('art');
+  var ctx = canvas.getContext('2d');
+  var seedLabel = document.getElementById('seed-label');
+  var regenBtn = document.getElementById('regen');
+  var palWrap = document.getElementById('palettes');
+  var countEl = document.getElementById('count');
+  var countVal = document.getElementById('count-val');
+  var complexityEl = document.getElementById('complexity');
+  var complexityVal = document.getElementById('complexity-val');
+  var dlSvg = document.getElementById('dl-svg');
+  var dlPng = document.getElementById('dl-png');
+  var saveBtn = document.getElementById('save');
+  var statusEl = document.getElementById('status');
+  var galleryEl = document.getElementById('gallery');
+  var galleryNote = document.getElementById('gallery-note');
+
+  var seed = Math.floor(Math.random() * 0xffffff);
+  var palIndex = 0;
+  var shapes = []; // current composition, shared by canvas + SVG
+
+  /* Deterministic RNG so a seed always draws the same picture. */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function setStatus(msg, kind) {
+    statusEl.textContent = msg || '';
+    statusEl.className = 'note' + (kind ? ' ' + kind : '');
+  }
+
+  /* Build the composition: an array of shape descriptors. The same
+     descriptors render to canvas and to SVG, so both match exactly. */
+  function generate() {
+    var rng = mulberry32(seed);
+    var pal = PALETTES[palIndex];
+    var count = parseInt(countEl.value, 10);
+    var cx = parseInt(complexityEl.value, 10); // 1..10
+    var list = [];
+    var kinds = ['circle', 'ring', 'tri', 'rect', 'dot'];
+    for (var i = 0; i < count; i++) {
+      var kind = kinds[Math.floor(rng() * kinds.length)];
+      // Complexity widens size range and rotation, and adds layering.
+      var sizeMax = 30 + cx * 14;
+      var s = {
+        k: kind,
+        x: rng() * W,
+        y: rng() * H,
+        r: 8 + rng() * sizeMax,
+        rot: (rng() - 0.5) * Math.PI * (cx / 5),
+        fill: pal.colors[Math.floor(rng() * pal.colors.length)],
+        alpha: 0.55 + rng() * 0.45
+      };
+      if (kind === 'ring') { s.lw = 3 + rng() * 10; }
+      if (kind === 'dot') { s.r = 3 + rng() * 8; }
+      list.push(s);
+    }
+    shapes = list;
+    seedLabel.textContent = '#' + ('000000' + seed.toString(16)).slice(-6);
+    countVal.textContent = countEl.value;
+    complexityVal.textContent = complexityEl.value;
+    draw();
+  }
+
+  function draw() {
+    var pal = PALETTES[palIndex];
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, W, H);
+    shapes.forEach(function (s) {
+      ctx.save();
+      ctx.globalAlpha = s.alpha;
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.rot);
+      if (s.k === 'circle') {
+        ctx.fillStyle = s.fill;
+        ctx.beginPath(); ctx.arc(0, 0, s.r, 0, Math.PI * 2); ctx.fill();
+      } else if (s.k === 'ring') {
+        ctx.strokeStyle = s.fill; ctx.lineWidth = s.lw;
+        ctx.beginPath(); ctx.arc(0, 0, s.r, 0, Math.PI * 2); ctx.stroke();
+      } else if (s.k === 'tri') {
+        ctx.fillStyle = s.fill;
+        ctx.beginPath();
+        ctx.moveTo(0, -s.r); ctx.lineTo(s.r, s.r); ctx.lineTo(-s.r, s.r); ctx.closePath();
+        ctx.fill();
+      } else if (s.k === 'rect') {
+        ctx.fillStyle = s.fill;
+        ctx.fillRect(-s.r, -s.r * 0.6, s.r * 2, s.r * 1.2);
+      } else { // dot
+        ctx.fillStyle = s.fill;
+        ctx.beginPath(); ctx.arc(0, 0, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    });
+  }
+
+  function buildSvg() {
+    var pal = PALETTES[palIndex];
+    var out = ['<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">'];
+    out.push('<rect width="' + W + '" height="' + H + '" fill="' + pal.bg + '"/>');
+    shapes.forEach(function (s) {
+      var deg = (s.rot * 180 / Math.PI).toFixed(1);
+      var tr = ' transform="translate(' + s.x.toFixed(1) + ' ' + s.y.toFixed(1) + ') rotate(' + deg + ')"';
+      var op = ' opacity="' + s.alpha.toFixed(2) + '"';
+      if (s.k === 'circle' || s.k === 'dot') {
+        out.push('<circle cx="0" cy="0" r="' + s.r.toFixed(1) + '" fill="' + s.fill + '"' + tr + op + '/>');
+      } else if (s.k === 'ring') {
+        out.push('<circle cx="0" cy="0" r="' + s.r.toFixed(1) + '" fill="none" stroke="' + s.fill + '" stroke-width="' + s.lw.toFixed(1) + '"' + tr + op + '/>');
+      } else if (s.k === 'tri') {
+        out.push('<polygon points="0,' + (-s.r).toFixed(1) + ' ' + s.r.toFixed(1) + ',' + s.r.toFixed(1) + ' ' + (-s.r).toFixed(1) + ',' + s.r.toFixed(1) + '" fill="' + s.fill + '"' + tr + op + '/>');
+      } else {
+        out.push('<rect x="' + (-s.r).toFixed(1) + '" y="' + (-s.r * 0.6).toFixed(1) + '" width="' + (s.r * 2).toFixed(1) + '" height="' + (s.r * 1.2).toFixed(1) + '" fill="' + s.fill + '"' + tr + op + '/>');
+      }
+    });
+    out.push('</svg>');
+    return out.join('');
+  }
+
+  function download(href, filename) {
+    var a = document.createElement('a');
+    a.href = href; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+
+  dlSvg.addEventListener('click', function () {
+    var blob = new Blob([buildSvg()], { type: 'image/svg+xml' });
+    var url = URL.createObjectURL(blob);
+    download(url, 'shapes-' + seed.toString(16) + '.svg');
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    setStatus('SVG downloaded.');
+  });
+
+  dlPng.addEventListener('click', function () {
+    canvas.toBlob(function (blob) {
+      if (!blob) { setStatus('Could not make the PNG. Try again.', 'bad'); return; }
+      var url = URL.createObjectURL(blob);
+      download(url, 'shapes-' + seed.toString(16) + '.png');
+      setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+      setStatus('PNG downloaded.');
+    }, 'image/png');
+  });
+
+  saveBtn.addEventListener('click', function () {
+    saveBtn.disabled = true;
+    setStatus('Saving…');
+    fetch('/api/creations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Shapes #' + seed.toString(16),
+        svg: buildSvg(),
+        seed: String(seed)
+      })
+    })
+      .then(function (res) {
+        if (res.status === 503) throw new Error('unavailable');
+        if (!res.ok) throw new Error('failed');
+        return res.json();
+      })
+      .then(function () {
+        setStatus('Saved to the gallery.', 'good');
+        loadGallery();
+      })
+      .catch(function (err) {
+        if (err && err.message === 'unavailable') {
+          setStatus('Saving is unavailable right now (the database is not connected) — your downloads still work.', 'bad');
+        } else {
+          setStatus('Could not save right now — your downloads still work.', 'bad');
+        }
+      })
+      .finally(function () { saveBtn.disabled = false; });
+  });
+
+  function loadGallery() {
+    fetch('/api/creations')
+      .then(function (res) { if (!res.ok) throw new Error('bad'); return res.json(); })
+      .then(function (data) {
+        var items = (data && data.creations) || [];
+        galleryEl.innerHTML = '';
+        if (!items.length) {
+          galleryNote.textContent = 'No saved pieces yet — save one and it will show up here.';
+          return;
+        }
+        galleryNote.textContent = 'Pieces saved by visitors, newest first.';
+        items.slice(0, 8).forEach(function (item) {
+          var card = document.createElement('div');
+          card.className = 'saved-piece';
+          // The SVG comes from our own API; it was built by this same
+          // generator, so it contains only shape elements.
+          card.innerHTML = item.svg + '<p>' + escapeHtml(item.name || 'Untitled') + '</p>';
+          galleryEl.appendChild(card);
+        });
+      })
+      .catch(function () {
+        galleryNote.textContent = 'The gallery is unavailable right now.';
+      });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* Palette picker. */
+  PALETTES.forEach(function (pal, i) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pal-btn';
+    btn.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+    var dots = '<span class="swatches">' + pal.colors.map(function (c) {
+      return '<span class="sw" style="background:' + c + '"></span>';
+    }).join('') + '</span>';
+    btn.innerHTML = dots + '<span>' + pal.name + '</span>';
+    btn.addEventListener('click', function () {
+      palIndex = i;
+      var all = palWrap.querySelectorAll('.pal-btn');
+      for (var j = 0; j < all.length; j++) all[j].setAttribute('aria-pressed', j === i ? 'true' : 'false');
+      generate();
+    });
+    palWrap.appendChild(btn);
+  });
+
+  regenBtn.addEventListener('click', function () {
+    seed = Math.floor(Math.random() * 0xffffff);
+    generate();
+  });
+  countEl.addEventListener('input', generate);
+  complexityEl.addEventListener('input', generate);
+
+  generate();
+  loadGallery();
+})();
+</script>
+</body>
+</html>

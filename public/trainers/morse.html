@@ -1,26 +1,30 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Morse Code Trainer — Experience Hub</title>
 <meta name="description" content="Learn Morse code by ear. Tap any letter to hear its code, then test yourself in a 10-round quiz. Free, in your browser.">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js" defer></script>
 <style>
+  /* Local names mapped to the shared tokens (tokens.css). The page's
+     own rules below keep working unchanged. */
   :root {
-    --accent: #0f766e;
-    --accent-dark: #115e59;
-    --ink: #1e293b;
-    --muted: #64748b;
-    --bg: #ffffff;
-    --surface: #f1f5f9;
-    --border: #e2e8f0;
-    --good: #15803d;
-    --bad: #b91c1c;
-    --radius: 12px;
+    --accent: var(--color-accent);
+    --accent-dark: var(--color-accent-hover);
+    --ink: var(--color-text);
+    --muted: var(--color-muted-text);
+    --bg: var(--color-bg);
+    --surface: var(--color-surface);
+    --border: var(--color-border);
+    --good: var(--color-good);
+    --bad: var(--color-bad);
+    --radius: var(--radius-md);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: var(--font-body);
     color: var(--ink); background: var(--bg); line-height: 1.5;
   }
   .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
@@ -31,14 +35,14 @@
   .back { font-size: 14px; color: var(--muted); text-decoration: none; }
   .back:hover { color: var(--accent); }
   main { padding: 28px 0 40px; }
-  h1 { font-size: 28px; margin-bottom: 4px; }
+  h1 { font-family: var(--font-display); font-size: 28px; margin-bottom: 4px; }
   .sub { color: var(--muted); font-size: 16px; margin-bottom: 20px; }
   .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
   .tab {
     padding: 10px 18px; font-size: 15px; font-weight: 700; cursor: pointer;
     border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--ink);
   }
-  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: var(--btn-text); }
   .panel { display: none; }
   .panel.active { display: block; }
   .morse-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
@@ -47,10 +51,10 @@
     border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--ink);
   }
   .morse-btn:hover { border-color: var(--accent); }
-  .morse-btn.playing { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .morse-btn.playing { background: var(--accent); border-color: var(--accent); color: var(--btn-text); }
   .morse-btn .letter { font-size: 20px; font-weight: 800; display: block; }
   .morse-btn .code { font-size: 14px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 1px; }
-  .morse-btn.playing .code { color: #ccfbf1; }
+  .morse-btn.playing .code { color: var(--color-accent-contrast); }
   .play-box { margin-top: 20px; border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; background: var(--surface); }
   .play-box h2 { font-size: 16px; margin-bottom: 8px; }
   .play-box p { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
@@ -61,12 +65,12 @@
   }
   .btn {
     padding: 11px 18px; font-size: 15px; font-weight: 700; cursor: pointer;
-    border: none; border-radius: 8px; background: var(--accent); color: #fff;
+    border: none; border-radius: 8px; background: var(--accent); color: var(--btn-text);
   }
   .btn:hover { background: var(--accent-dark); }
   .btn:disabled { opacity: 0.5; cursor: default; }
   .btn.ghost { background: var(--bg); color: var(--accent); border: 1px solid var(--accent); }
-  .btn.ghost:hover { background: #f0fdfa; }
+  .btn.ghost:hover { background: var(--color-surface); }
   .quiz-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
   .quiz-top { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
   .quiz-top strong { color: var(--ink); }
@@ -80,8 +84,8 @@
   }
   .opt:hover:not(:disabled) { border-color: var(--accent); }
   .opt:disabled { cursor: default; }
-  .opt.correct { background: #dcfce7; border-color: var(--good); color: var(--good); }
-  .opt.wrong { background: #fee2e2; border-color: var(--bad); color: var(--bad); }
+  .opt.correct { background: var(--color-good-bg); border-color: var(--good); color: var(--good); }
+  .opt.wrong { background: var(--color-bad-bg); border-color: var(--bad); color: var(--bad); }
   .feedback { margin-top: 16px; font-size: 16px; min-height: 24px; }
   .feedback.good { color: var(--good); font-weight: 700; }
   .feedback.bad { color: var(--bad); font-weight: 700; }
@@ -99,10 +103,16 @@
 </style>
 </head>
 <body>
-<header>
+<header class="site-header">
   <div class="wrap">
     <a class="back" href="/">← Hub</a>
     <a class="logo" href="/">Experience<span>Hub</span></a>
+    <button class="theme-toggle" type="button" aria-label="Switch to light mode" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <g class="sun"><circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"></circle><line x1="12" y1="2" x2="12" y2="4.5"></line><line x1="12" y1="19.5" x2="12" y2="22"></line><line x1="2" y1="12" x2="4.5" y2="12"></line><line x1="19.5" y1="12" x2="22" y2="12"></line><line x1="4.9" y1="4.9" x2="6.7" y2="6.7"></line><line x1="17.3" y1="17.3" x2="19.1" y2="19.1"></line><line x1="4.9" y1="19.1" x2="6.7" y2="17.3"></line><line x1="17.3" y1="6.7" x2="19.1" y2="4.9"></line></g>
+        <g class="moon"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" fill="currentColor" stroke="none"></path></g>
+      </svg>
+    </button>
   </div>
 </header>
 

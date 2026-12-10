@@ -1,0 +1,252 @@
+/* Experience Hub — design tokens.
+ *
+ * Source: ui-ux-pro-max skill (cloned at ~/workspace/ui-ux-pro-max-skill).
+ * - Styles: Bento Box Grid #39, Editorial Grid / Magazine #66,
+ *   Exaggerated Minimalism #47 (oversized hero type, one accent only).
+ * - Palette: colors.csv #27 "Podcast Platform" — dark audio + warm accent.
+ *   60-30-10: background 60%, surfaces 30%, accent 10%. Single accent.
+ * - Typography: typography.csv #1 "Classic Elegant" —
+ *   Playfair Display (headings) + Inter (body).
+ * - Contrast (WCAG AA, 4.5:1 normal text): dark fg #F8FAFC on bg #0F0F23
+ *   ~17:1; muted #94A3B8 on #0F0F23 ~7:1; accent #F97316 on #0F0F23 ~6:1;
+ *   light fg #0F172A on #FAFAF9 ~16:1; muted #475569 on #FAFAF9 ~7:1;
+ *   accent-text #C2410C on #FAFAF9 ~4.6:1; dark text #0F172A on accent
+ *   #F97316 ~6:1 (button text).
+ * - The palette's Border #4338CA is deliberately NOT used as a border:
+ *   it is a second vivid hue and would break the single-accent rule.
+ *   Borders use the palette's muted tones instead.
+ * - Three layers: primitive (--pal-*) -> semantic (--color-*, --font-*,
+ *   --radius-*, --space-*, --ease-*) -> component (--btn-*, --card-*,
+ *   --input-*). No raw hex in components — always var().
+ */
+
+/* Fonts: Playfair Display + Inter, with serif/system fallbacks if the
+   Google Fonts request fails. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700;900&display=swap');
+
+/* ---------- Layer 1: primitive values (raw palette) ---------- */
+:root {
+  --pal-ink-950: #0f0f23;
+  --pal-ink-900: #1b1b30;
+  --pal-ink-800: #27273b;
+  --pal-ink-700: #312e81;
+  --pal-ink-600: #1e1b4b;
+  --pal-paper: #fafaf9;
+  --pal-white: #ffffff;
+  --pal-mist: #f1f5f9;
+  --pal-line: #e2e8f0;
+  --pal-fog: #94a3b8;
+  --pal-slate: #475569;
+  --pal-ink: #0f172a;
+  --pal-ember: #f97316;
+  --pal-ember-deep: #c2410c;
+  --pal-ember-dark: #ea580c;
+  --pal-mist-text: #f8fafc;
+  --pal-good: #22c55e;
+  --pal-good-bright: #4ade80;
+  --pal-good-deep: #15803d;
+  --pal-good-darkbg: #052e16;
+  --pal-bad: #ef4444;
+  --pal-bad-bright: #f87171;
+  --pal-bad-deep: #b91c1c;
+  --pal-bad-darkbg: #450a0a;
+  --pal-good-lightbg: #dcfce7;
+  --pal-bad-lightbg: #fee2e2;
+  --pal-ember-pale: #ffedd5;
+  --pal-mars-dusk: #1a1210; /* 3D Rover scene backdrop (content colour) */
+
+  /* ---------- Layer 2: semantic tokens (dark-first default) ---------- */
+  --color-bg: var(--pal-ink-950);
+  --color-surface: var(--pal-ink-900);
+  --color-card: var(--pal-ink-900);
+  --color-text: var(--pal-mist-text);
+  --color-muted-text: var(--pal-fog);
+  --color-border: var(--pal-ink-800);
+  --color-accent: var(--pal-ember);
+  --color-accent-hover: var(--pal-ember-dark);
+  --color-accent-text: var(--pal-ember);
+  --color-accent-contrast: var(--pal-ink);
+  --color-good: var(--pal-good-bright);
+  --color-good-bg: var(--pal-good-darkbg);
+  --color-bad: var(--pal-bad-bright);
+  --color-bad-bg: var(--pal-bad-darkbg);
+
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 150ms;
+  --duration-med: 250ms;
+
+  /* Subtle layered depth in dark mode: borders do the work, shadows stay faint. */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3);
+
+  /* ---------- Layer 3: component tokens ---------- */
+  --btn-bg: var(--color-accent);
+  --btn-text: var(--color-accent-contrast);
+  --btn-hover: var(--color-accent-hover);
+  --btn-ghost-bg: transparent;
+  --btn-ghost-text: var(--color-accent-text);
+  --btn-ghost-border: var(--color-accent);
+  --card-bg: var(--color-card);
+  --card-border: var(--color-border);
+  --input-bg: var(--color-surface);
+  --input-border: var(--color-border);
+  --input-text: var(--color-text);
+  --badge-bg: var(--color-surface);
+  --badge-text: var(--color-accent-text);
+  --badge-soon-bg: var(--color-surface);
+  --badge-soon-text: var(--color-muted-text);
+}
+
+/* ---------- Light theme ---------- */
+[data-theme="light"] {
+  --color-bg: var(--pal-paper);
+  --color-surface: var(--pal-mist);
+  --color-card: var(--pal-white);
+  --color-text: var(--pal-ink);
+  --color-muted-text: var(--pal-slate);
+  --color-border: var(--pal-line);
+  --color-accent: var(--pal-ember);
+  --color-accent-hover: var(--pal-ember-dark);
+  --color-accent-text: var(--pal-ember-deep);
+  --color-accent-contrast: var(--pal-ink);
+  --color-good: var(--pal-good-deep);
+  --color-good-bg: var(--pal-good-lightbg);
+  --color-bad: var(--pal-bad-deep);
+  --color-bad-bg: var(--pal-bad-lightbg);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --badge-bg: var(--pal-ember-pale);
+  --badge-text: var(--pal-ember-deep);
+  --badge-soon-bg: var(--pal-mist);
+  --badge-soon-text: var(--pal-slate);
+}
+
+/* ---------- Shared base (every page links this file) ---------- */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { color-scheme: dark; }
+[data-theme="light"] { color-scheme: light; }
+
+body {
+  font-family: var(--font-body);
+  color: var(--color-text);
+  background: var(--color-bg);
+  line-height: 1.5;
+  font-size: 16px;
+}
+
+a { color: var(--color-accent-text); }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* Shared header: logo left, theme toggle top-right. */
+.site-header { border-bottom: 1px solid var(--color-border); padding: var(--space-4) 0; }
+.site-header .wrap { display: flex; align-items: center; gap: var(--space-4); }
+.logo { font-family: var(--font-display); font-size: 22px; font-weight: 900; color: var(--color-text); text-decoration: none; letter-spacing: -0.02em; }
+.logo span { color: var(--color-accent-text); }
+.back { font-size: 14px; color: var(--color-muted-text); text-decoration: none; }
+.back:hover { color: var(--color-accent-text); }
+.site-tag { font-size: 13px; color: var(--color-muted-text); }
+
+/* Day/night toggle: 44px target, sun/moon morph via CSS. */
+.theme-toggle {
+  margin-left: auto;
+  width: 44px; height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+  background: var(--color-surface); color: var(--color-text);
+  cursor: pointer; flex: none;
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+.theme-toggle:hover { border-color: var(--color-accent); }
+.theme-toggle svg { width: 22px; height: 22px; display: block; }
+.theme-toggle .moon { display: none; }
+.theme-toggle .sun { display: block; }
+[data-theme="light"] .theme-toggle .moon { display: block; }
+[data-theme="light"] .theme-toggle .sun { display: none; }
+.theme-toggle svg circle,
+.theme-toggle svg path,
+.theme-toggle svg line {
+  transition: opacity var(--duration-med) var(--ease-standard),
+    transform var(--duration-med) var(--ease-standard);
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.theme-toggle:active { transform: scale(0.94); }
+
+/* Circular wipe overlay, created by theme.js at the toggle's position. */
+.theme-wipe {
+  position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  background: var(--color-bg);
+  clip-path: circle(0px at var(--wipe-x, 50vw) var(--wipe-y, 50vh));
+}
+.theme-wipe.run {
+  transition: clip-path 450ms var(--ease-standard);
+  clip-path: circle(150vmax at var(--wipe-x, 50vw) var(--wipe-y, 50vh));
+}
+
+/* Shared buttons / inputs / cards. */
+.btn {
+  min-height: 44px; padding: 11px 18px; font-size: 15px; font-weight: 700;
+  font-family: var(--font-body); cursor: pointer;
+  border: none; border-radius: var(--radius-md);
+  background: var(--btn-bg); color: var(--btn-text);
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+.btn:hover { background: var(--btn-hover); }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+.btn.ghost {
+  background: var(--btn-ghost-bg); color: var(--btn-ghost-text);
+  border: 1px solid var(--btn-ghost-border);
+}
+.btn.ghost:hover { background: var(--color-surface); }
+.btn.big { font-size: 17px; padding: 14px 28px; }
+
+.input, select.input, textarea.input {
+  width: 100%; padding: 12px 14px; font-size: 16px; font-family: var(--font-body);
+  border: 1px solid var(--input-border); border-radius: var(--radius-md);
+  background: var(--input-bg); color: var(--input-text);
+}
+.input:focus { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+.card {
+  border: 1px solid var(--card-border); border-radius: var(--radius-xl);
+  background: var(--card-bg); color: var(--color-text);
+}
+
+.site-footer {
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-5) 0 var(--space-6);
+  color: var(--color-muted-text); font-size: 14px;
+}
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.wrap.narrow { max-width: 720px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

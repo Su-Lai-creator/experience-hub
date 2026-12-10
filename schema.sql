@@ -26,6 +26,16 @@ CREATE TABLE IF NOT EXISTS scores (
   played_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Saved Book of Shapes pieces (rework R1). One row per saved piece;
+-- svg holds the full generated SVG so the gallery can render it.
+CREATE TABLE IF NOT EXISTS creations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL DEFAULT 'Untitled',
+  svg TEXT NOT NULL,
+  seed TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Seed: the 24 bundled quiz questions (same set as public/trainers/quiz.html
 -- and src/worker.js, so the API returns identical data from D1 or bundled).
 INSERT INTO questions (trainer, question, options, answer, difficulty) VALUES

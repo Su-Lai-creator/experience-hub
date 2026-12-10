@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Rover — Experience Hub</title>
+<meta name="description" content="Drive a rover across a procedural Mars terrain in 3D. WASD or touch controls, chase, top and orbit cameras, live speed and position readout.">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js"></script>
+<style>
+  main { padding: var(--space-6) 0 var(--space-7); }
+  h1 { font-family: var(--font-display); font-size: clamp(2rem, 6vw, 3.25rem); font-weight: 900; letter-spacing: -0.03em; line-height: 1.05; margin-bottom: var(--space-2); }
+  .sub { color: var(--color-muted-text); font-size: 17px; margin-bottom: var(--space-5); max-width: 620px; }
+  .scene-wrap {
+    position: relative; border: 1px solid var(--card-border);
+    border-radius: var(--radius-xl); overflow: hidden; background: var(--pal-mars-dusk);
+  }
+  .scene-wrap canvas { display: block; width: 100%; height: auto; }
+  .hud {
+    position: absolute; top: var(--space-3); left: var(--space-3);
+    display: flex; gap: var(--space-2); flex-wrap: wrap; pointer-events: none;
+  }
+  .hud .chip {
+    background: rgba(15, 15, 35, 0.78); color: var(--pal-mist-text);
+    border: 1px solid rgba(255, 255, 255, 0.14); border-radius: var(--radius-pill);
+    padding: 6px 12px; font-size: 13px; font-weight: 600; font-family: var(--font-mono);
+  }
+  .hud .chip b { color: var(--pal-ember); }
+  .fallback {
+    display: none; padding: var(--space-7) var(--space-5); text-align: center;
+    color: var(--color-text);
+  }
+  .fallback p { color: var(--color-muted-text); margin-top: var(--space-2); }
+  .controls {
+    display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center;
+    margin-top: var(--space-4);
+  }
+  .controls .label { font-size: 14px; font-weight: 700; margin-right: var(--space-1); }
+  .cam-btn[aria-pressed="true"] { background: var(--btn-bg); color: var(--btn-text); border-color: var(--btn-bg); }
+  .hint { font-size: 14px; color: var(--color-muted-text); margin-top: var(--space-4); }
+  /* Touch drive pad: 4 buttons, 56px targets, bottom-right of the scene. */
+  .drive-pad {
+    position: absolute; right: var(--space-3); bottom: var(--space-3);
+    display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(2, 56px);
+    gap: var(--space-2);
+  }
+  .drive-pad button {
+    width: 56px; height: 56px; border-radius: var(--radius-lg);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(15, 15, 35, 0.72); color: var(--pal-mist-text);
+    font-size: 20px; cursor: pointer; touch-action: none; user-select: none;
+  }
+  .drive-pad button:active { background: var(--pal-ember); color: var(--pal-ink); }
+  .drive-pad .up { grid-column: 2; grid-row: 1; }
+  .drive-pad .left { grid-column: 1; grid-row: 2; }
+  .drive-pad .down { grid-column: 2; grid-row: 2; }
+  .drive-pad .right { grid-column: 3; grid-row: 2; }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="back" href="/">← Hub</a>
+    <a class="logo" href="/">Experience<span>Hub</span></a>
+    <button class="theme-toggle" type="button" aria-label="Switch to light mode" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <g class="sun"><circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"></circle><line x1="12" y1="2" x2="12" y2="4.5"></line><line x1="12" y1="19.5" x2="12" y2="22"></line><line x1="2" y1="12" x2="4.5" y2="12"></line><line x1="19.5" y1="12" x2="22" y2="12"></line><line x1="4.9" y1="4.9" x2="6.7" y2="6.7"></line><line x1="17.3" y1="17.3" x2="19.1" y2="19.1"></line><line x1="4.9" y1="19.1" x2="6.7" y2="17.3"></line><line x1="17.3" y1="6.7" x2="19.1" y2="4.9"></line></g>
+        <g class="moon"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" fill="currentColor" stroke="none"></path></g>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>3D Rover</h1>
+  <p class="sub">A Mars terrain, generated on the spot — no downloads, no models. Drive the rover and explore it.</p>
+
+  <div class="scene-wrap" id="scene-wrap">
+    <div class="hud" aria-live="off">
+      <span class="chip">Speed <b id="hud-speed">0</b> km/h</span>
+      <span class="chip">X <b id="hud-x">0</b> · Z <b id="hud-z">0</b></span>
+      <span class="chip">Camera <b id="hud-cam">Chase</b></span>
+    </div>
+    <div class="fallback" id="fallback">
+      <h2>3D could not start</h2>
+      <p>The 3D library did not load, or this browser has no WebGL. Check your connection and reload the page — the rest of the site still works.</p>
+    </div>
+    <div class="drive-pad" aria-label="Drive controls">
+      <button type="button" class="up" data-key="up" aria-label="Drive forward">▲</button>
+      <button type="button" class="left" data-key="left" aria-label="Steer left">◀</button>
+      <button type="button" class="down" data-key="down" aria-label="Reverse">▼</button>
+      <button type="button" class="right" data-key="right" aria-label="Steer right">▶</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <span class="label">Camera:</span>
+    <button class="btn ghost cam-btn" type="button" data-cam="chase" aria-pressed="true">Chase</button>
+    <button class="btn ghost cam-btn" type="button" data-cam="top" aria-pressed="false">Top</button>
+    <button class="btn ghost cam-btn" type="button" data-cam="orbit" aria-pressed="false">Orbit</button>
+    <button class="btn ghost" type="button" id="reset">Reset rover</button>
+  </div>
+
+  <p class="hint">Drive with <b>W A S D</b> or the arrow keys — or the on-screen pad on touch screens. <b>W / ↑</b> forward, <b>S / ↓</b> reverse, <b>A / D</b> steer. The rover follows the hills, so mind the ridges.</p>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    3D Rover — free, in your browser. Terrain and rover are generated in code; nothing is downloaded.
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var wrap = document.getElementById('scene-wrap');
+  var fallback = document.getElementById('fallback');
+  var hudSpeed = document.getElementById('hud-speed');
+  var hudX = document.getElementById('hud-x');
+  var hudZ = document.getElementById('hud-z');
+  var hudCam = document.getElementById('hud-cam');
+
+  /* ---------- Terrain: one height function, used by the mesh AND
+     by the rover, so the wheels always sit on the ground. ---------- */
+  var SIZE = 400;        // terrain is SIZE x SIZE metres
+  var HALF = SIZE / 2;
+
+  function hash2(ix, iz) {
+    var h = (ix * 374761393 + iz * 668265263) | 0;
+    h = (h ^ (h >> 13)) | 0;
+    h = Math.imul(h, 1274126177);
+    return (((h ^ (h >> 16)) >>> 0) % 10000) / 10000;
+  }
+
+  function smooth(t) { return t * t * (3 - 2 * t); }
+
+  // Value noise: smooth random bumps, deterministic for any (x, z).
+  function valueNoise(x, z) {
+    var ix = Math.floor(x), iz = Math.floor(z);
+    var fx = x - ix, fz = z - iz;
+    var a = hash2(ix, iz), b = hash2(ix + 1, iz);
+    var c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+    var u = smooth(fx), v = smooth(fz);
+    return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+  }
+
+  function terrainHeight(x, z) {
+    // A few rolling octaves + a broad dune slope. Gentle near the
+    // start (0, 0) so the rover begins on flat ground.
+    var d = Math.sqrt(x * x + z * z);
+    var flat = Math.min(1, Math.max(0, (d - 20) / 60)); // 0 near start, 1 far out
+    var h = valueNoise(x * 0.02, z * 0.02) * 7
+      + valueNoise(x * 0.06 + 40, z * 0.06 + 40) * 2.5
+      + Math.sin(x * 0.02) * Math.cos(z * 0.015) * 2;
+    return h * flat;
+  }
+
+  /* ---------- Boot: if Three.js or WebGL is missing, show the
+     fallback message instead of a blank page. ---------- */
+  if (typeof THREE === 'undefined') {
+    fallback.style.display = 'block';
+    return;
+  }
+
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+  } catch (e) {
+    fallback.style.display = 'block';
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(wrap.clientWidth, Math.round(wrap.clientWidth * 9 / 16));
+  wrap.insertBefore(renderer.domElement, wrap.firstChild);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1a1210);
+  scene.fog = new THREE.Fog(0x1a1210, 120, 320);
+
+  var camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
+
+  // Dusty Mars light: warm sun + soft sky bounce.
+  scene.add(new THREE.HemisphereLight(0xf5d5c0, 0x5a2e22, 0.75));
+  var sun = new THREE.DirectionalLight(0xffd9b0, 1.1);
+  sun.position.set(80, 120, 40);
+  scene.add(sun);
+
+  /* ---------- Terrain mesh (vertex-coloured, no textures) ---------- */
+  var SEG = 110;
+  var geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
+  geo.rotateX(-Math.PI / 2);
+  var pos = geo.attributes.position;
+  var colors = new Float32Array(pos.count * 3);
+  var sand = new THREE.Color(0xd9a066);
+  var rust = new THREE.Color(0xb5533c);
+  var rock = new THREE.Color(0x7a3b2a);
+  var tmp = new THREE.Color();
+  for (var i = 0; i < pos.count; i++) {
+    var px = pos.getX(i), pz = pos.getZ(i);
+    var h = terrainHeight(px, pz);
+    pos.setY(i, h);
+    // Low = sand, mid = rust, high = dark rock, with a little jitter.
+    var t = Math.min(1, Math.max(0, (h + 4) / 12));
+    if (t < 0.5) tmp.copy(sand).lerp(rust, t * 2);
+    else tmp.copy(rust).lerp(rock, (t - 0.5) * 2);
+    var j = 0.92 + hash2(i, 7) * 0.16;
+    colors[i * 3] = tmp.r * j; colors[i * 3 + 1] = tmp.g * j; colors[i * 3 + 2] = tmp.b * j;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  var terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  scene.add(terrain);
+
+  /* ---------- Rover: body, cabin, mast, 6 wheels.
+     Forward is +Z: the body is long in Z, with 3 wheels down each side. ---------- */
+  var rover = new THREE.Group();
+  var bodyMat = new THREE.MeshLambertMaterial({ color: 0xe8e6e1 });
+  var accentMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+  var darkMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
+  var body = new THREE.Mesh(new THREE.BoxGeometry(2, 0.9, 3.2), bodyMat);
+  body.position.y = 1.05;
+  rover.add(body);
+  var cabin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 1.6), accentMat);
+  cabin.position.set(0, 1.8, -0.3);
+  rover.add(cabin);
+  var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.1, 8), darkMat);
+  mast.position.set(0, 2, 0.9);
+  rover.add(mast);
+  var camHead = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.25, 0.5), darkMat);
+  camHead.position.set(0, 2.55, 0.9);
+  rover.add(camHead);
+
+  var wheels = [];
+  var wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 14);
+  wheelGeo.rotateZ(Math.PI / 2);
+  [[-1.15, -1.15], [-1.15, 0], [-1.15, 1.15], [1.15, -1.15], [1.15, 0], [1.15, 1.15]].forEach(function (p) {
+    var w = new THREE.Mesh(wheelGeo, darkMat);
+    w.position.set(p[0], 0.55, p[1]);
+    rover.add(w);
+    wheels.push(w);
+  });
+  // Yaw lives on a parent group so pitch/roll stay in the rover's
+  // own frame however it is heading.
+  var yawGroup = new THREE.Group();
+  yawGroup.add(rover);
+  scene.add(yawGroup);
+
+  /* ---------- Drive state ---------- */
+  var state = {
+    x: 0, z: 0, heading: 0, speed: 0,
+    cam: 'chase', orbitAngle: 0
+  };
+  var keys = { up: false, down: false, left: false, right: false };
+  var MAX_SPEED = 14, MAX_REVERSE = 6, ACCEL = 12, FRICTION = 1.4;
+
+  function setKey(name, on) { keys[name] = on; }
+
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { setKey('up', true); e.preventDefault(); }
+    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { setKey('down', true); e.preventDefault(); }
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { setKey('left', true); e.preventDefault(); }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { setKey('right', true); e.preventDefault(); }
+  });
+  window.addEventListener('keyup', function (e) {
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') setKey('up', false);
+    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') setKey('down', false);
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') setKey('left', false);
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') setKey('right', false);
+  });
+
+  // Touch / pointer drive pad.
+  var padBtns = wrap.querySelectorAll('.drive-pad button');
+  for (var b = 0; b < padBtns.length; b++) {
+    (function (btn) {
+      var name = btn.getAttribute('data-key');
+      function on(e) { e.preventDefault(); setKey(name, true); }
+      function off(e) { e.preventDefault(); setKey(name, false); }
+      btn.addEventListener('pointerdown', on);
+      btn.addEventListener('pointerup', off);
+      btn.addEventListener('pointerleave', off);
+      btn.addEventListener('pointercancel', off);
+      btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    })(padBtns[b]);
+  }
+
+  /* ---------- Camera buttons + reset ---------- */
+  var camBtns = document.querySelectorAll('.cam-btn');
+  for (var ci = 0; ci < camBtns.length; ci++) {
+    camBtns[ci].addEventListener('click', function () {
+      state.cam = this.getAttribute('data-cam');
+      hudCam.textContent = this.textContent;
+      for (var j = 0; j < camBtns.length; j++) {
+        camBtns[j].setAttribute('aria-pressed', camBtns[j] === this ? 'true' : 'false');
+      }
+    });
+  }
+  document.getElementById('reset').addEventListener('click', function () {
+    state.x = 0; state.z = 0; state.heading = 0; state.speed = 0;
+  });
+
+  /* ---------- Main loop ---------- */
+  var last = performance.now();
+  var hudTimer = 0;
+
+  function update(dt) {
+    // Throttle + steering (steering only bites while moving).
+    if (keys.up) state.speed += ACCEL * dt;
+    if (keys.down) state.speed -= ACCEL * dt;
+    if (!keys.up && !keys.down) {
+      state.speed -= state.speed * FRICTION * dt;
+      if (Math.abs(state.speed) < 0.05) state.speed = 0;
+    }
+    state.speed = Math.max(-MAX_REVERSE, Math.min(MAX_SPEED, state.speed));
+    var steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    state.heading += steer * 1.6 * dt * Math.min(1, Math.abs(state.speed) / 5) * (state.speed >= 0 ? 1 : -1);
+
+    state.x += Math.sin(state.heading) * state.speed * dt;
+    state.z += Math.cos(state.heading) * state.speed * dt;
+    // Stay on the map.
+    state.x = Math.max(-HALF + 5, Math.min(HALF - 5, state.x));
+    state.z = Math.max(-HALF + 5, Math.min(HALF - 5, state.z));
+
+    // Sit on the terrain and tilt with the slope (pitch/roll on the
+    // rover group, yaw on its parent, so they never fight).
+    var ground = terrainHeight(state.x, state.z);
+    var ahead = terrainHeight(state.x + Math.sin(state.heading) * 2, state.z + Math.cos(state.heading) * 2);
+    var side = terrainHeight(state.x + Math.cos(state.heading) * 2, state.z - Math.sin(state.heading) * 2);
+    yawGroup.position.set(state.x, ground, state.z);
+    yawGroup.rotation.y = state.heading;
+    rover.position.set(0, 0.1, 0);
+    rover.rotation.x = Math.atan2(ground - ahead, 2) * 0.6;
+    rover.rotation.z = Math.atan2(side - ground, 2) * 0.6;
+
+    // Wheels spin with speed.
+    var spin = state.speed * dt / 0.55;
+    wheels.forEach(function (w) { w.rotation.x += spin; });
+
+    // Camera.
+    var fx = Math.sin(state.heading), fz = Math.cos(state.heading);
+    if (state.cam === 'chase') {
+      camera.position.set(
+        state.x - fx * 13, ground + 6.5,
+        state.z - fz * 13
+      );
+      camera.lookAt(state.x + fx * 6, ground + 1, state.z + fz * 6);
+    } else if (state.cam === 'top') {
+      camera.position.set(state.x, ground + 75, state.z + 0.01);
+      camera.lookAt(state.x, ground, state.z);
+    } else {
+      state.orbitAngle += dt * 0.18;
+      camera.position.set(
+        state.x + Math.cos(state.orbitAngle) * 22, ground + 9,
+        state.z + Math.sin(state.orbitAngle) * 22
+      );
+      camera.lookAt(state.x, ground + 1, state.z);
+    }
+
+    // HUD, ~10 times a second.
+    hudTimer += dt;
+    if (hudTimer > 0.1) {
+      hudTimer = 0;
+      hudSpeed.textContent = Math.round(Math.abs(state.speed) * 3.6);
+      hudX.textContent = Math.round(state.x);
+      hudZ.textContent = Math.round(state.z);
+    }
+  }
+
+  function loop(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', function () {
+    var w = wrap.clientWidth;
+    renderer.setSize(w, Math.round(w * 9 / 16));
+    camera.aspect = 16 / 9;
+    camera.updateProjectionMatrix();
+  });
+
+  // Start parked on flat ground, facing the open plain.
+  yawGroup.position.set(0, terrainHeight(0, 0), 0);
+  rover.position.set(0, 0.1, 0);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

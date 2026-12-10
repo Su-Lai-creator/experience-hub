@@ -1,6 +1,6 @@
 # Interactive Experiences Hub — Plan
 
-Status 2026-12-11 01:02: Step 0+1 LIVE at https://experience-hub.astockwise.workers.dev/ — home page, Morse Code Trainer, Quiz Trainer, API on D1 (source "d1", 24 questions, COUNT verified). Repo in sync (GitHub Su-Lai-creator/experience-hub, branch main). Deployed as a Worker, not Pages; Git pushes do not auto-deploy this Worker — the D1 binding was added in the dashboard instead. Repo is currently PUBLIC; flip to private in Settings → Danger Zone → Change visibility. Next: phone-test the trainers, then Step 2 (daily challenge + leaderboard).
+Status 2026-12-11 (rework R1): Step 0+1 LIVE at https://experience-hub.astockwise.workers.dev/ — API on D1 (source "d1", 24 questions). Rework R1 rebuilt the front end: the site is now a TOOLS hub with weight, not cheap games. New tools: QR Code Generator, Book of Shapes (generative art + D1 gallery), 3D Rover (Three.js, procedural Mars terrain). Design: Bento Box Grid + Editorial + oversized hero type, dark-first with a day/night sun↔moon toggle, three-layer tokens (public/tokens.css), palette colors.csv #27 + typography #1 (Playfair Display + Inter), single accent, no glow/shimmer. Trainers stay, listed lower. Repo in sync (GitHub Su-Lai-creator/experience-hub, branch main). Deployed as a Worker, not Pages; Git pushes do NOT auto-deploy this Worker — redeploy from the Cloudflare dashboard after pushing. Repo is currently PUBLIC; flip to private in Settings → Danger Zone → Change visibility. Next: phone-test the new tools, run migrations/001-creations.sql in the D1 console, then Step 2 (daily challenge + leaderboard).
 
 Decision made 2026-12-10 by Sulaiman. Goal: a website that covers as much of Cloudflare's free tier as possible, by giving every free service a real job. Free / no-card only. Host in the `astockwise` Cloudflare account (only Adobe Tracker lives there — 99 Workers and 9 databases of headroom).
 
@@ -56,12 +56,13 @@ Note: Email Routing only receives mail. A weekly newsletter needs an outbound se
 
 Each step teaches one Cloudflare service properly, with an example from this site.
 
-- **Step 0 — Setup.** Repo + Pages project + first Worker in the astockwise account. Teaches: Pages + Workers basics.
-- **Step 1 — Home page + first experience: Trainers & Quizzes.** DECIDED 2026-12-10: Trainers & Quizzes first. First trainer: Morse Code Trainer (learn mode + quiz mode, WebAudio, no external assets) + a Quiz Trainer with bundled questions. Questions in D1, API in Workers, question generation with Workers AI, site on Pages. Teaches: Pages + Workers + D1 + Workers AI.
+- **Step 0 — Setup.** Repo + Pages project + first Worker in the astockwise account. Teaches: Pages + Workers basics. DONE.
+- **Step 1 — Home page + first experience: Trainers & Quizzes.** DECIDED 2026-12-10: Trainers & Quizzes first. First trainer: Morse Code Trainer (learn mode + quiz mode, WebAudio, no external assets) + a Quiz Trainer with bundled questions. Questions in D1, API in Workers, question generation with Workers AI, site on Pages. Teaches: Pages + Workers + D1 + Workers AI. DONE, live.
+- **Rework R1 — Tools-first redesign (2026-12-11).** The site is a TOOLS hub with weight, not cheap games. New design system from the ui-ux-pro-max skill (Bento Box Grid #39, Editorial Grid #66, Exaggerated Minimalism #47; palette #27 + typography #1; three-layer tokens in public/tokens.css; day/night sun↔moon toggle in public/theme.js). Three real tools: QR Code Generator (client-side, PNG/SVG download), Book of Shapes (seeded generative art, D1 gallery via /api/creations), 3D Rover (Three.js, procedural Mars terrain, WASD + touch). Trainers stay, listed lower. Teaches: design tokens, day/night theming, D1 writes. DONE (code), awaiting deploy + D1 migration 001.
 - **Step 2 — Daily challenge + leaderboard.** Cron Trigger picks the daily challenge; scores saved to D1; leaderboard page. Teaches: Cron Triggers + D1 writes.
 - **Step 3 — Assets.** Thumbnails and files in R2, resized with Images, cached lists in KV. Teaches: R2 + Images + KV.
 - **Step 4 — Live quiz room.** Play the daily quiz together in real time with Durable Objects + WebSockets. Teaches: Durable Objects.
-- **Step 5 — 3D simulator experience.** Mars-rover style: a 3D scene on Pages, models in R2. Teaches: R2 for heavy assets.
+- **Step 5 — 3D simulator experience.** DONE in spirit by R1's 3D Rover (procedural terrain instead of R2 models). A second, model-based 3D experience can reuse R2 later.
 - **Step 6 — Virtual lab experience.** Robotics-Lab style: assemble/wire something in 3D, run steps, quiz at the end. Reuses steps 1–5.
 - **Step 7 — Background pipeline + hardening.** Queues + Workflows generate new questions in the background; Turnstile on score forms; Access locks admin; Analytics + WAF on. Teaches: Queues, Workflows, Turnstile, Access.
 - **Later — Free storage corner.** Guides + a small tool around genuinely free storage (Telefy-style idea, R2's own 10 GB). Only after the core hub works.
@@ -76,5 +77,5 @@ Each step teaches one Cloudflare service properly, with an example from this sit
 ## Open decisions
 
 - Site name (working title: Experience Hub). Candidates to pick from later.
-- First experience: Trainers & Quizzes (easiest, most proven) vs 3D Simulator (flashiest, hardest) vs Virtual Lab (medium).
+- Rework R1 decided 2026-12-11: tools-first (QR Code Generator, Book of Shapes, 3D Rover); trainers stay, listed lower. Next tools in line: PDF Tools, Human Atlas, Circuit Lab.
 - Confirm hosting in the astockwise account.

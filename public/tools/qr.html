@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Code Generator — Experience Hub</title>
+<meta name="description" content="Turn any link or text into a QR code. Pick the size and error correction, download as PNG or SVG. Free, private, nothing leaves your browser.">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+<style>
+  main { padding: var(--space-6) 0 var(--space-7); }
+  h1 { font-family: var(--font-display); font-size: clamp(2rem, 6vw, 3.25rem); font-weight: 900; letter-spacing: -0.03em; line-height: 1.05; margin-bottom: var(--space-2); }
+  .sub { color: var(--color-muted-text); font-size: 17px; margin-bottom: var(--space-6); max-width: 620px; }
+  .layout { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); align-items: start; }
+  .panel { padding: var(--space-5); }
+  .panel h2 { font-size: 18px; margin-bottom: var(--space-4); }
+  .field { margin-bottom: var(--space-4); }
+  .field label { display: block; font-size: 14px; font-weight: 700; margin-bottom: var(--space-2); }
+  .field .hint { font-size: 13px; color: var(--color-muted-text); font-weight: 400; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+  .preview-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: var(--space-4);
+    padding: var(--space-5) 0 var(--space-2);
+  }
+  /* The QR itself is always dark-on-white: it has to scan reliably
+     in any light, in either theme. */
+  .qr-frame {
+    background: #ffffff; border-radius: var(--radius-lg);
+    padding: var(--space-4); box-shadow: var(--shadow-sm);
+    min-width: 276px; min-height: 276px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .qr-frame img, .qr-frame canvas, .qr-frame table { display: block; }
+  .qr-empty { color: #64748b; font-size: 15px; text-align: center; max-width: 220px; }
+  .actions { display: flex; gap: var(--space-2); flex-wrap: wrap; justify-content: center; }
+  .note { font-size: 14px; color: var(--color-muted-text); text-align: center; }
+  .note.bad { color: var(--color-bad); font-weight: 700; }
+  @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="back" href="/">← Hub</a>
+    <a class="logo" href="/">Experience<span>Hub</span></a>
+    <button class="theme-toggle" type="button" aria-label="Switch to light mode" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <g class="sun"><circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"></circle><line x1="12" y1="2" x2="12" y2="4.5"></line><line x1="12" y1="19.5" x2="12" y2="22"></line><line x1="2" y1="12" x2="4.5" y2="12"></line><line x1="19.5" y1="12" x2="22" y2="12"></line><line x1="4.9" y1="4.9" x2="6.7" y2="6.7"></line><line x1="17.3" y1="17.3" x2="19.1" y2="19.1"></line><line x1="4.9" y1="19.1" x2="6.7" y2="17.3"></line><line x1="17.3" y1="6.7" x2="19.1" y2="4.9"></line></g>
+        <g class="moon"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" fill="currentColor" stroke="none"></path></g>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>QR Code Generator</h1>
+  <p class="sub">Paste a link or any text. The code is made on your device — nothing is uploaded, nothing is tracked.</p>
+
+  <div class="layout">
+    <section class="panel card">
+      <h2>Your code</h2>
+      <div class="field">
+        <label for="qr-text">Link or text</label>
+        <textarea class="input" id="qr-text" rows="3" placeholder="https://example.com" aria-label="Text to encode in the QR code">https://experience-hub.astockwise.workers.dev/</textarea>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="qr-size">Download size</label>
+          <select class="input" id="qr-size">
+            <option value="256">256 px</option>
+            <option value="512" selected>512 px</option>
+            <option value="1024">1024 px</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="qr-level">Error correction <span class="hint">— higher survives damage, holds less text</span></label>
+          <select class="input" id="qr-level">
+            <option value="L">L — 7%</option>
+            <option value="M" selected>M — 15%</option>
+            <option value="Q">Q — 25%</option>
+            <option value="H">H — 30%</option>
+          </select>
+        </div>
+      </div>
+      <p class="note">Tip: print it at least 2 cm wide so phones can scan it from a normal distance.</p>
+    </section>
+
+    <section class="panel card">
+      <h2>Preview</h2>
+      <div class="preview-wrap">
+        <div class="qr-frame" id="qr-frame">
+          <p class="qr-empty" id="qr-empty">Type something on the left to see your QR code.</p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="dl-png" type="button" disabled>Download PNG</button>
+          <button class="btn ghost" id="dl-svg" type="button" disabled>Download SVG</button>
+        </div>
+        <p class="note" id="qr-status" aria-live="polite"></p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    QR Code Generator — free, in your browser. Codes are generated locally; nothing is sent anywhere.
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var textEl = document.getElementById('qr-text');
+  var sizeEl = document.getElementById('qr-size');
+  var levelEl = document.getElementById('qr-level');
+  var frame = document.getElementById('qr-frame');
+  var emptyMsg = document.getElementById('qr-empty');
+  var dlPng = document.getElementById('dl-png');
+  var dlSvg = document.getElementById('dl-svg');
+  var statusEl = document.getElementById('qr-status');
+
+  var qr = null;          // qrcodejs instance (renders the on-screen preview)
+  var debounce = null;
+
+  function levelValue() {
+    if (typeof QRCode === 'undefined') return null;
+    return QRCode.CorrectLevel[levelEl.value];
+  }
+
+  // The QR library loads with defer; wait for it before the first render.
+  // Give up after ~5s so a blocked CDN shows an error, not a spinner.
+  var tries = 0;
+  function init() {
+    if (typeof QRCode !== 'undefined') { regenerate(); return; }
+    tries++;
+    if (tries > 50) {
+      setStatus('The QR library did not load. Check your connection and reload the page.', true);
+      return;
+    }
+    setTimeout(init, 100);
+  }
+
+  function setStatus(msg, isError) {
+    statusEl.textContent = msg || '';
+    statusEl.className = 'note' + (isError ? ' bad' : '');
+  }
+
+  // Read the module matrix out of the qrcodejs instance (pinned 1.0.0).
+  // Used to draw a crisp PNG at the chosen size and to build the SVG.
+  function matrix() {
+    if (!qr || !qr._oQRCode) return null;
+    var o = qr._oQRCode;
+    var n = o.getModuleCount();
+    var rows = [];
+    for (var r = 0; r < n; r++) {
+      var row = [];
+      for (var c = 0; c < n; c++) row.push(o.isDark(r, c));
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  function drawPng(size) {
+    var m = matrix();
+    if (!m) return null;
+    var n = m.length;
+    var quiet = 4; // quiet-zone modules, per the QR spec
+    var total = n + quiet * 2;
+    var canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#0f0f23';
+    var cell = size / total;
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        if (m[r][c]) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell + 0.5, cell + 0.5);
+      }
+    }
+    return canvas;
+  }
+
+  function buildSvg() {
+    var m = matrix();
+    if (!m) return null;
+    var n = m.length;
+    var quiet = 4;
+    var total = n + quiet * 2;
+    var parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + ' ' + total + '" shape-rendering="crispEdges">'];
+    parts.push('<rect width="' + total + '" height="' + total + '" fill="#ffffff"/>');
+    parts.push('<g fill="#0f0f23">');
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        if (m[r][c]) parts.push('<rect x="' + (c + quiet) + '" y="' + (r + quiet) + '" width="1" height="1"/>');
+      }
+    }
+    parts.push('</g></svg>');
+    return parts.join('');
+  }
+
+  function download(href, filename) {
+    var a = document.createElement('a');
+    a.href = href;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function regenerate() {
+    var text = textEl.value;
+    var hasText = text.trim().length > 0;
+    dlPng.disabled = !hasText;
+    dlSvg.disabled = !hasText;
+
+    if (!hasText) {
+      frame.innerHTML = '';
+      frame.appendChild(emptyMsg);
+      qr = null;
+      setStatus('');
+      return;
+    }
+
+    if (typeof QRCode === 'undefined') {
+      setStatus('The QR library did not load. Check your connection and reload the page.', true);
+      return;
+    }
+
+    // qrcodejs renders the preview; the matrix powers the downloads.
+    frame.innerHTML = '';
+    try {
+      qr = new QRCode(frame, {
+        text: text,
+        width: 244,
+        height: 244,
+        colorDark: '#0f0f23',
+        colorLight: '#ffffff',
+        correctLevel: levelValue()
+      });
+      setStatus('');
+    } catch (e) {
+      qr = null;
+      setStatus('That text is too long for a QR code at this error level. Shorten it or pick a lower level.', true);
+    }
+  }
+
+  dlPng.addEventListener('click', function () {
+    var canvas = drawPng(parseInt(sizeEl.value, 10));
+    if (!canvas) { setStatus('Could not draw the PNG. Try reloading the page.', true); return; }
+    download(canvas.toDataURL('image/png'), 'qr-code-' + sizeEl.value + 'px.png');
+    setStatus('PNG downloaded.');
+  });
+
+  dlSvg.addEventListener('click', function () {
+    var svg = buildSvg();
+    if (!svg) { setStatus('Could not build the SVG. Try reloading the page.', true); return; }
+    var blob = new Blob([svg], { type: 'image/svg+xml' });
+    var url = URL.createObjectURL(blob);
+    download(url, 'qr-code.svg');
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    setStatus('SVG downloaded.');
+  });
+
+  textEl.addEventListener('input', function () {
+    clearTimeout(debounce);
+    debounce = setTimeout(regenerate, 300);
+  });
+  sizeEl.addEventListener('change', regenerate);
+  levelEl.addEventListener('change', regenerate);
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

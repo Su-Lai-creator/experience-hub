@@ -1,129 +1,116 @@
 # Experience Hub
 
-Free interactive experiences that run in the browser — starting with a Morse Code
-Trainer and a Quiz Trainer. Built entirely on Cloudflare's free tier: Pages,
-Workers (Pages Functions), and D1. No sign-up, no cost, no card.
+Free tools with weight, in your browser — starting with a QR Code Generator,
+a Book of Shapes (generative art), and a 3D Rover, plus the original Morse Code
+Trainer and Quiz Trainer. Built entirely on Cloudflare's free tier: Workers
+(with static assets) and D1. No sign-up, no cost, no card.
 
-Live experiences: Morse Code Trainer (`/trainers/morse.html`), Quiz Trainer
-(`/trainers/quiz.html`). Coming next (Step 2+): Daily Challenge, Live Quiz Room,
-3D Simulator, Virtual Lab.
+Live tools: QR Code Generator (`/tools/qr.html`), Book of Shapes
+(`/tools/shapes.html`), 3D Rover (`/tools/rover.html`). Trainers:
+Morse Code Trainer (`/trainers/morse.html`), Quiz Trainer
+(`/trainers/quiz.html`). Coming next: PDF Tools, Human Atlas, Circuit Lab,
+Daily Challenge.
 
 ## Repo layout
 
 ```
 PLAN.md                 Project plan (scope, architecture, build order)
-public/                 The site. Served as-is by Cloudflare Pages.
-  index.html            Home page: experience grid + search
+public/                 The site. Served as static assets by the Worker.
+  index.html            Home page: editorial hero, bento tool grid + search
+  tokens.css            Design tokens (three layers) + shared base styles
+  theme.js              Day/night toggle (sun/moon morph, circular wipe)
+  tools/
+    qr.html             QR Code Generator (client-side, PNG/SVG download)
+    shapes.html         Book of Shapes (seeded generative art + D1 gallery)
+    rover.html          3D Rover (Three.js, procedural Mars terrain)
   trainers/
     morse.html          Morse Code Trainer (Learn + Quiz, WebAudio sound)
     quiz.html           Quiz Trainer (10 questions per game, bundled bank of 24)
 src/
-  worker.js             Shared API: GET /api/trainers, GET /api/quiz/questions
+  worker.js             API: GET /api/trainers, /api/quiz/questions,
+                        /api/tools, GET/POST /api/creations; serves assets
 functions/api/          Pages Functions: thin wrappers over src/worker.js
-schema.sql              D1 schema (questions, scores) + 24 seeded questions
-wrangler.toml           Pages output dir + D1 binding (DB)
+schema.sql              D1 schema (questions, scores, creations) + 24 seeded questions
+migrations/
+  001-creations.sql     ONLY the creations table — for live databases that
+                        already have questions + scores (see below)
+wrangler.toml           Worker entry point (src/worker.js) + assets dir + D1 binding (DB)
 ```
 
-## Deploy — exact steps, in order
+## Design system
 
-### 1. Create a private GitHub repo and push
+`public/tokens.css` holds three token layers (primitive → semantic →
+component) from the ui-ux-pro-max skill: Bento Box Grid (#39), Editorial
+Grid (#66), Exaggerated Minimalism (#47); palette colors.csv #27 + typography
+#1 (Playfair Display + Inter); dark-first with a light theme under
+`[data-theme="light"]`. No raw hex in UI components — always `var()`.
+`public/theme.js` is the day/night toggle on every page (top-right of the
+header): sun↔moon morph, circular wipe from the button, persisted in
+localStorage, instant swap when `prefers-reduced-motion` is set.
 
-On github.com: **New repository** → name `experience-hub` → **Private** →
-Create. Then, from this folder:
+## Deploy — how it actually works
 
-```sh
-git init
-git add .
-git commit -m "Step 0+1: home page, Morse Code Trainer, Quiz Trainer, API + D1 schema"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/experience-hub.git
-git push -u origin main
-```
+This project deploys as a **Worker** (`experience-hub`), not a Pages project.
+The repo is the source of truth on GitHub (`Su-Lai-creator/experience-hub`,
+branch `main`).
 
-Replace `YOUR-USERNAME` with your GitHub username. If `git push` asks for a
-login, use a personal access token as the password (GitHub no longer accepts
-account passwords for push).
+**Important: Git pushes do NOT auto-deploy this Worker.** After pushing,
+redeploy from the Cloudflare dashboard: Workers & Pages → experience-hub →
+Deployments → **Retry deployment** (or Deploy). If a push changes
+`wrangler.toml` bindings, the redeploy applies them.
 
-Verify: open `https://github.com/YOUR-USERNAME/experience-hub` — you should
-see `public/`, `src/`, `functions/`, `schema.sql`, `wrangler.toml`, `README.md`.
+The D1 binding is already attached in the dashboard (Settings → Bindings:
+D1 database `DB` → `experience-hub-db`). It is also in `wrangler.toml`
+(`[[d1_databases]]`, database_id `925fd055-9cda-415f-be43-12f73d9a3cb9`).
 
-### 2. Connect Cloudflare Pages
+### D1 migration for the creations table (one time)
 
-1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** →
-   **Connect to Git** → pick the `experience-hub` repo.
-2. Project name: `experience-hub`.
-3. Framework preset: **None**.
-4. Build command: leave empty (the site is plain HTML, no build step).
-5. Build output directory: `public`
-6. **Save and Deploy**.
+The live database already has `questions` + `scores`. Do NOT run the whole
+`schema.sql` again (it would re-insert the 24 questions). Run only the
+migration, in the dashboard:
 
-Verify: the Pages dashboard shows a `*.pages.dev` URL. Open it — the home
-page loads with two live cards (Morse Code Trainer, Quiz Trainer) and four
-"Coming soon" cards. Open both trainers and play one round of each. At this
-stage the Quiz Trainer uses its bundled questions (the API falls back
-automatically), so everything works before D1 exists.
+1. Cloudflare dashboard → **Workers & Pages → D1** → `experience-hub-db` →
+   **Console**.
+2. Paste the contents of `migrations/001-creations.sql` and press **Execute**.
+3. Check Overview → **Number of Tables** is 3 (questions, scores, creations).
 
-### 3. Create the D1 database
+For a fresh database, `schema.sql` alone is enough (it now includes
+`creations`).
 
-On your own computer (one time — needs Wrangler, free, no card):
-
-```sh
-npx wrangler login
-npx wrangler d1 create experience-hub-db
-```
-
-The command prints a `database_id`. Copy it, then paste it into
-`wrangler.toml`, replacing `REPLACE_ME` on the `database_id` line. Commit
-and push:
-
-```sh
-git add wrangler.toml
-git commit -m "Add D1 database_id for experience-hub-db"
-git push
-```
-
-Pages redeploys automatically on push.
-
-Then create the tables and seed the 24 questions (run both — the first targets
-the local dev database, the second the live one):
-
-```sh
-npx wrangler d1 execute experience-hub-db --file=schema.sql
-npx wrangler d1 execute experience-hub-db --file=schema.sql --remote
-```
-
-If the Pages dashboard does not pick up the D1 binding from `wrangler.toml`,
-add it by hand: Pages project → **Settings** → **Functions** → **D1 database
-bindings** → **Add binding** → variable name `DB` → database
-`experience-hub-db` → Save, then **Retry deployment**.
-
-Verify: open `https://YOUR-SITE.pages.dev/api/trainers` — you should get JSON
-with 6 trainers (2 live, 4 coming soon). Open
-`https://YOUR-SITE.pages.dev/api/quiz/questions` — you should get JSON with
-`"source": "d1"` and `"count": 24`. If it says `"source": "bundled"`, the D1
-binding is not attached yet — check the binding step above.
-
-### 4. Redeploy (automatic)
-
-Every `git push` to `main` redeploys Pages. No manual step needed after step 3.
+Verify: open `https://experience-hub.astockwise.workers.dev/api/tools` —
+JSON with 7 tools (3 live). Open
+`https://experience-hub.astockwise.workers.dev/api/quiz/questions` — JSON
+with `"source": "d1"` and `"count": 24`. Open
+`https://experience-hub.astockwise.workers.dev/api/creations` — JSON with
+`"creations": []` until someone saves a shape. If quiz questions say
+`"source": "bundled"`, the D1 binding is not attached — check the binding
+step above.
 
 ## Local check (before pushing)
 
 ```sh
 node --check src/worker.js
-node --check functions/api/trainers.js
-node --check functions/api/quiz/questions.js
+node --check public/theme.js
 python3 -m http.server 8000 --directory public
 ```
 
-Then open `http://localhost:8000/` and check the home page, both trainers,
-and that no page shows placeholder text. (The Quiz Trainer will use its
-bundled questions locally, since `/api/quiz/questions` is not served by the
-static server — that is expected.)
+Then open `http://localhost:8000/` and check the home page, all three tools,
+both trainers, and that no page shows placeholder text. (The Quiz Trainer
+uses its bundled questions locally, and Book of Shapes shows "saving
+unavailable" locally, since `/api/*` is not served by the static server —
+that is expected.)
+
+To check the API logic without Cloudflare, the worker's `handleApi` can be
+exercised in Node with a stubbed `env` (no `DB` → bundled questions,
+creations `[]`, creations POST → 503).
 
 ## Notes
 
 - Sound in the Morse Trainer is generated live with WebAudio. No audio files.
 - Best scores are saved in the browser's localStorage, on the device only.
+- QR codes are generated locally (qrcodejs via cdnjs); nothing is uploaded.
+- The 3D Rover terrain and rover are generated in code (Three.js via cdnjs);
+  no models or textures are downloaded. If the library fails to load, the
+  page says so instead of showing a blank page.
 - Free-tier limits this site is designed around: Workers 100,000 req/day,
   D1 500 MB per database, R2 10 GB-month (not used yet — Step 3).

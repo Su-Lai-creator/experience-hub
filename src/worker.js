@@ -3,6 +3,9 @@
 // Serves:
 //   GET /api/trainers        -> list of trainers/experiences
 //   GET /api/quiz/questions -> quiz question bank
+//   GET /api/tools          -> list of tools (live + coming soon)
+//   GET /api/creations      -> saved Book of Shapes pieces (D1 or [])
+//   POST /api/creations     -> save a shapes piece (D1; 503 without DB)
 //
 // The question bank is served from D1 when the DB binding exists
 // (table `questions`, see schema.sql). Until D1 is bound, the worker
@@ -33,6 +36,38 @@ export const TRAINERS = [
   { id: 'virtual-lab', name: 'Virtual Lab', description: 'Assemble and wire electronics on a virtual workbench.', path: null, status: 'soon' },
   { id: 'daily-challenge', name: 'Daily Challenge', description: 'One fresh challenge every day.', path: null, status: 'soon' },
   { id: 'live-quiz', name: 'Live Quiz Room', description: 'Play the quiz live with other people, in real time.', path: null, status: 'soon' },
+];
+
+// Tools with weight: the real tools on the home page (trainers are separate).
+export const TOOLS = [
+  {
+    id: 'qr',
+    name: 'QR Code Generator',
+    description: 'Turn any link or text into a crisp QR code. Download as PNG or SVG.',
+    path: '/tools/qr.html',
+    category: 'generator',
+    status: 'live',
+  },
+  {
+    id: 'shapes',
+    name: 'Book of Shapes',
+    description: 'Generative shape art from a seed. Save pieces or download SVG/PNG.',
+    path: '/tools/shapes.html',
+    category: 'generative',
+    status: 'live',
+  },
+  {
+    id: 'rover',
+    name: '3D Rover',
+    description: 'Drive a rover across a procedural Mars terrain in 3D.',
+    path: '/tools/rover.html',
+    category: 'simulator',
+    status: 'live',
+  },
+  { id: 'pdf', name: 'PDF Tools', description: 'Merge, split and compress PDFs entirely in your browser.', path: null, category: 'document', status: 'soon' },
+  { id: 'atlas', name: 'Human Atlas', description: 'Layered anatomy you can peel apart, system by system.', path: null, category: 'learning', status: 'soon' },
+  { id: 'circuit', name: 'Circuit Lab', description: 'Wire circuits and watch the current flow.', path: null, category: 'simulator', status: 'soon' },
+  { id: 'daily', name: 'Daily Challenge', description: 'One fresh challenge every day, with a leaderboard.', path: null, category: 'challenge', status: 'soon' },
 ];
 
 // Bundled question bank. Keep in sync with public/trainers/quiz.html.
@@ -95,6 +130,44 @@ async function loadQuestions(env) {
   return QUESTIONS;
 }
 
+// Book of Shapes gallery. Without D1 the list is empty and saving
+// answers 503 — the page still works (downloads) and says so.
+async function listCreations(env) {
+  if (!env || !env.DB) return { creations: [], source: 'none' };
+  try {
+    const result = await env.DB.prepare(
+      'SELECT id, name, svg, seed, created_at FROM creations ORDER BY id DESC LIMIT 50'
+    ).all();
+    return { creations: result.results || [], source: 'd1' };
+  } catch (err) {
+    console.error('creations list failed:', err);
+    return { creations: [], source: 'error' };
+  }
+}
+
+async function saveCreation(env, body) {
+  if (!env || !env.DB) return json({ error: 'db_unavailable' }, 503);
+  if (!body || typeof body.svg !== 'string' || !body.svg.trim()) {
+    return json({ error: 'svg_required' }, 400);
+  }
+  // 200 KB is plenty for generated shapes; reject absurd payloads.
+  if (body.svg.length > 200000) return json({ error: 'svg_too_large' }, 400);
+  const name = (typeof body.name === 'string' && body.name.trim())
+    ? body.name.trim().slice(0, 80) : 'Untitled';
+  const seed = typeof body.seed === 'string' ? body.seed.slice(0, 40) : '';
+  try {
+    const result = await env.DB.prepare(
+      'INSERT INTO creations (name, svg, seed) VALUES (?, ?, ?)'
+    ).bind(name, body.svg, seed).run();
+    const id = result.meta && result.meta.last_row_id != null
+      ? result.meta.last_row_id : null;
+    return json({ ok: true, id });
+  } catch (err) {
+    console.error('creations save failed:', err);
+    return json({ error: 'db_error' }, 500);
+  }
+}
+
 // Shared API handler. Returns a Response for /api/* paths, or null
 // when the request is not an API call.
 export async function handleApi(request, env) {
@@ -107,6 +180,22 @@ export async function handleApi(request, env) {
   if (request.method === 'GET' && url.pathname === '/api/quiz/questions') {
     const questions = await loadQuestions(env);
     return json({ questions, source: env && env.DB ? 'd1' : 'bundled', count: questions.length });
+  }
+
+  if (request.method === 'GET' && url.pathname === '/api/tools') {
+    return json({ tools: TOOLS });
+  }
+
+  if (url.pathname === '/api/creations') {
+    if (request.method === 'GET') {
+      return json(await listCreations(env));
+    }
+    if (request.method === 'POST') {
+      let body = null;
+      try { body = await request.json(); }
+      catch (e) { return json({ error: 'bad_json' }, 400); }
+      return saveCreation(env, body);
+    }
   }
 
   return null;
