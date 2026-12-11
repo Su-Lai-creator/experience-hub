@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Chat — Experience Hub</title>
+<meta name="description" content="Chat with an AI assistant powered by Cloudflare Workers AI. Ask questions, get ideas, draft text. Free, no sign-up.">
+<link rel="stylesheet" href="/tokens.css">
+<script src="/theme.js" defer></script>
+<style>
+  main { padding: var(--space-6) 0 var(--space-7); }
+  h1 { font-family: var(--font-display); font-size: clamp(2rem, 6vw, 3.25rem); font-weight: 900; letter-spacing: -0.03em; line-height: 1.05; margin-bottom: var(--space-2); }
+  .sub { color: var(--color-muted-text); font-size: 17px; margin-bottom: var(--space-5); max-width: 620px; }
+
+  .chat-card { padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
+
+  /* Messages scroll inside the card so the input row stays reachable. */
+  .chat-log {
+    display: flex; flex-direction: column; gap: var(--space-3);
+    min-height: 300px; max-height: min(58vh, 620px);
+    overflow-y: auto; padding-right: var(--space-1);
+    scroll-behavior: smooth;
+  }
+  @media (prefers-reduced-motion: reduce) { .chat-log { scroll-behavior: auto; } }
+
+  .msg {
+    max-width: 82%; padding: 10px 14px; border-radius: var(--radius-lg);
+    white-space: pre-wrap; overflow-wrap: break-word; font-size: 16px;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--btn-bg); color: var(--btn-text);
+    border-bottom-right-radius: var(--radius-sm);
+  }
+  .msg.assistant {
+    align-self: flex-start;
+    background: var(--color-surface); color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-bottom-left-radius: var(--radius-sm);
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+
+  /* Empty state: starter prompts until the first exchange. */
+  .chat-empty { margin: auto 0; text-align: center; padding: var(--space-5) 0; }
+  .chat-empty p { color: var(--color-muted-text); margin-bottom: var(--space-4); }
+  .starters { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center; }
+  .starter { font-size: 14px; padding: 10px 14px; }
+
+  /* Typing indicator: three quiet dots while the model thinks. */
+  .typing { display: inline-flex; gap: 5px; align-items: center; padding: 14px; }
+  .typing i {
+    width: 7px; height: 7px; border-radius: var(--radius-pill);
+    background: var(--color-muted-text); opacity: 0.35;
+    animation: typing-pulse 1.2s ease-in-out infinite;
+  }
+  .typing i:nth-child(2) { animation-delay: 0.15s; }
+  .typing i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes typing-pulse {
+    0%, 100% { opacity: 0.35; transform: translateY(0); }
+    50% { opacity: 0.9; transform: translateY(-2px); }
+  }
+
+  .chat-form { display: flex; gap: var(--space-2); }
+  .chat-form .input { flex: 1; min-height: 44px; }
+  .chat-form .btn { flex: none; }
+  .note { font-size: 14px; color: var(--color-muted-text); min-height: 20px; }
+  .note.bad { color: var(--color-bad); font-weight: 700; }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="back" href="/">← Hub</a>
+    <a class="logo" href="/">Experience<span>Hub</span></a>
+    <button class="theme-toggle" type="button" aria-label="Switch to light mode" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="thm" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><circle class="thc" cx="18" cy="7" r="6.5" fill="#000"/></mask></defs><circle class="thd" cx="12" cy="12" r="5.5" fill="currentColor" mask="url(#thm)"/><path class="thr" d="M12 3.6V1.4M12 20.4v2.2M3.6 12H1.4M20.4 12h2.2M17.94 6.06l1.56-1.56M6.06 6.06 4.5 4.5M17.94 17.94l1.56 1.56M6.06 17.94 4.5 19.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="wrap narrow">
+  <h1>AI Chat</h1>
+  <p class="sub">Ask anything — explanations, ideas, a first draft. Powered by Cloudflare Workers AI, free, no sign-up. It can make mistakes, so double-check anything important.</p>
+
+  <section class="chat-card card">
+    <div class="chat-log" id="chat-log" aria-label="Conversation">
+      <div class="chat-empty" id="chat-empty">
+        <p>Start with one of these, or type your own question below.</p>
+        <div class="starters">
+          <button class="btn ghost starter" type="button">Explain black holes simply</button>
+          <button class="btn ghost starter" type="button">Write a haiku about rain</button>
+          <button class="btn ghost starter" type="button">Help me plan a study routine</button>
+          <button class="btn ghost starter" type="button">What can you do?</button>
+        </div>
+      </div>
+    </div>
+
+    <form class="chat-form" id="chat-form">
+      <input class="input" id="chat-input" type="text" maxlength="2000"
+        placeholder="Ask anything…" aria-label="Your message" autocomplete="off">
+      <button class="btn" id="chat-send" type="submit">Send</button>
+      <button class="btn ghost" id="chat-clear" type="button">Clear</button>
+    </form>
+    <p class="note" id="chat-status" aria-live="polite"></p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    AI Chat — free, in your browser. Answers come from Cloudflare Workers AI; the conversation is not saved anywhere.
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var log = document.getElementById('chat-log');
+  var empty = document.getElementById('chat-empty');
+  var form = document.getElementById('chat-form');
+  var input = document.getElementById('chat-input');
+  var sendBtn = document.getElementById('chat-send');
+  var clearBtn = document.getElementById('chat-clear');
+  var statusEl = document.getElementById('chat-status');
+
+  var history = [];   // successful exchanges only: {role, content}
+  var waiting = false;
+
+  function setStatus(msg, isError) {
+    statusEl.textContent = msg || '';
+    statusEl.className = 'note' + (isError ? ' bad' : '');
+  }
+
+  function scrollToBottom() {
+    log.scrollTop = log.scrollHeight;
+  }
+
+  // Bubbles are built with textContent only — model and user text is
+  // never parsed as HTML. Line breaks come from white-space: pre-wrap.
+  function addBubble(role, text) {
+    var bubble = document.createElement('div');
+    bubble.className = 'msg ' + role;
+    var who = document.createElement('span');
+    who.className = 'sr-only';
+    who.textContent = role === 'user' ? 'You: ' : 'Assistant: ';
+    bubble.appendChild(who);
+    bubble.appendChild(document.createTextNode(text));
+    log.appendChild(bubble);
+    scrollToBottom();
+    return bubble;
+  }
+
+  function addTyping() {
+    var bubble = document.createElement('div');
+    bubble.className = 'msg assistant typing';
+    bubble.setAttribute('aria-label', 'Assistant is typing');
+    for (var i = 0; i < 3; i++) bubble.appendChild(document.createElement('i'));
+    log.appendChild(bubble);
+    scrollToBottom();
+    return bubble;
+  }
+
+  function send(text) {
+    text = (text || '').trim();
+    if (!text || waiting) return;
+    waiting = true;
+    sendBtn.disabled = true;
+    setStatus('');
+    empty.style.display = 'none';
+
+    var userBubble = addBubble('user', text);
+    var typing = addTyping();
+
+    // Last 10 messages max, including the one just sent.
+    var messages = history.concat([{ role: 'user', content: text }]).slice(-10);
+
+    fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ messages: messages })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        return { status: res.status, data: data };
+      });
+    }).then(function (result) {
+      typing.remove();
+      if (result.status === 200 && result.data && result.data.reply) {
+        history.push({ role: 'user', content: text });
+        history.push({ role: 'assistant', content: result.data.reply });
+        addBubble('assistant', result.data.reply);
+      } else {
+        // Never lose the typed message: take the bubble back and put
+        // the text in the input so it can be resent as-is.
+        userBubble.remove();
+        input.value = text;
+        if (history.length === 0) empty.style.display = '';
+        if (result.status === 429) {
+          setStatus('Daily AI limit reached — try tomorrow.', true);
+        } else {
+          setStatus('AI is unavailable right now.', true);
+        }
+      }
+    }).catch(function () {
+      typing.remove();
+      userBubble.remove();
+      input.value = text;
+      if (history.length === 0) empty.style.display = '';
+      setStatus('AI is unavailable right now.', true);
+    }).then(function () {
+      waiting = false;
+      sendBtn.disabled = false;
+      input.focus();
+    });
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var text = input.value;
+    input.value = '';
+    send(text);
+  });
+
+  clearBtn.addEventListener('click', function () {
+    if (waiting) return;
+    history = [];
+    var bubbles = log.querySelectorAll('.msg');
+    for (var i = 0; i < bubbles.length; i++) bubbles[i].remove();
+    empty.style.display = '';
+    setStatus('');
+    input.focus();
+  });
+
+  var starters = document.querySelectorAll('.starter');
+  for (var i = 0; i < starters.length; i++) {
+    starters[i].addEventListener('click', function () {
+      send(this.textContent);
+    });
+  }
+
+  input.focus();
+})();
+</script>
+</body>
+</html>

@@ -8,6 +8,8 @@
 //   POST /api/creations     -> save a shapes piece (D1; 503 without DB)
 //   POST /api/quiz/generate -> Workers AI writes fresh quiz questions
 //                              into D1 (max 5 per call, 50 per day)
+//   POST /api/ai/chat       -> AI Chat replies (Workers AI; daily guard
+//                              in KV when bound, 100 chats per day)
 //
 // The question bank is served from D1 when the DB binding exists
 // (table `questions`, see schema.sql). Until D1 is bound, the worker
@@ -64,6 +66,14 @@ export const TOOLS = [
     description: 'Drive a rover across a procedural Mars terrain in 3D.',
     path: '/tools/rover.html',
     category: 'simulator',
+    status: 'live',
+  },
+  {
+    id: 'chat',
+    name: 'AI Chat',
+    description: 'Chat with an AI assistant powered by Workers AI. Ask anything.',
+    path: '/tools/chat.html',
+    category: 'ai',
     status: 'live',
   },
   { id: 'pdf', name: 'PDF Tools', description: 'Merge, split and compress PDFs entirely in your browser.', path: null, category: 'document', status: 'soon' },
@@ -266,6 +276,76 @@ async function generateQuizQuestions(env, body) {
   return json({ ok: true, generated: valid.length, questions: valid });
 }
 
+// AI Chat (Step R3). Same model as quiz generation. The daily guard
+// lives in KV (one counter key per UTC day, 100 chats/day) so D1 stays
+// for questions and creations. The KV binding is parked in wrangler.toml
+// until the namespace is created — without it the guard is skipped and
+// chat still works. KV trouble must never break chat either.
+const CHAT_DAILY_LIMIT = 100;
+const CHAT_SYSTEM_PROMPT = "You are a helpful, friendly assistant on Experience Hub, a site of free browser tools. Answer concisely and clearly. Use plain text, short paragraphs or simple lists. If you don't know something, say so.";
+
+function validChatMessages(body) {
+  if (!body || !Array.isArray(body.messages)) return null;
+  const messages = body.messages;
+  if (messages.length < 1 || messages.length > 10) return null;
+  let total = 0;
+  for (const m of messages) {
+    if (!m || (m.role !== 'user' && m.role !== 'assistant')) return null;
+    if (typeof m.content !== 'string' || !m.content.trim()) return null;
+    if (m.content.length > 2000) return null;
+    total += m.content.length;
+    if (total > 8000) return null;
+  }
+  return messages.map((m) => ({ role: m.role, content: m.content }));
+}
+
+async function aiChat(env, body) {
+  const messages = validChatMessages(body);
+  if (!messages) return json({ error: 'bad_request' }, 400);
+  if (!env || !env.AI) return json({ error: 'ai_unavailable' }, 503);
+
+  // Daily guard: never spend Neurons once today's chat quota is used up.
+  const kvKey = 'chat:' + new Date().toISOString().slice(0, 10);
+  let kvCount = null;
+  if (env.KV) {
+    try {
+      kvCount = parseInt(await env.KV.get(kvKey), 10) || 0;
+      if (kvCount >= CHAT_DAILY_LIMIT) return json({ error: 'daily_limit' }, 429);
+    } catch (err) {
+      console.error('KV chat counter read failed, skipping guard:', err);
+      kvCount = null;
+    }
+  }
+
+  let aiResult;
+  try {
+    aiResult = await env.AI.run(AI_MODEL, {
+      messages: [{ role: 'system', content: CHAT_SYSTEM_PROMPT }].concat(messages),
+      max_tokens: 512,
+    });
+  } catch (err) {
+    console.error('Workers AI chat call failed:', err);
+    return json({ error: 'ai_unavailable' }, 503);
+  }
+
+  const reply = typeof aiResult === 'string' ? aiResult
+    : (aiResult && (aiResult.response || (aiResult.result && aiResult.result.response)));
+  if (typeof reply !== 'string' || !reply.trim()) {
+    return json({ error: 'ai_bad_output' }, 502);
+  }
+
+  // Count the successful chat. Two-day TTL: old day keys clean themselves.
+  if (env.KV && kvCount !== null) {
+    try {
+      await env.KV.put(kvKey, String(kvCount + 1), { expirationTtl: 172800 });
+    } catch (err) {
+      console.error('KV chat counter write failed:', err);
+    }
+  }
+
+  return json({ ok: true, reply: reply.trim() });
+}
+
 // Shared API handler. Returns a Response for /api/* paths, or null
 // when the request is not an API call.
 export async function handleApi(request, env) {
@@ -285,6 +365,13 @@ export async function handleApi(request, env) {
     try { body = await request.json(); }
     catch (e) { body = null; } // empty/invalid body just means defaults
     return generateQuizQuestions(env, body);
+  }
+
+  if (request.method === 'POST' && url.pathname === '/api/ai/chat') {
+    let body = null;
+    try { body = await request.json(); }
+    catch (e) { return json({ error: 'bad_request' }, 400); }
+    return aiChat(env, body);
   }
 
   if (request.method === 'GET' && url.pathname === '/api/tools') {

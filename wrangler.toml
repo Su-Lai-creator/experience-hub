@@ -27,5 +27,11 @@ database_id = "925fd055-9cda-415f-be43-12f73d9a3cb9"
 # Workers AI binding (Step R2). POST /api/quiz/generate uses it to
 # generate fresh quiz questions (free tier: 10,000 Neurons/day; the
 # worker caps generation at 50 AI questions per day to protect that).
+# Step R3's AI Chat (POST /api/ai/chat) uses the same binding.
 [ai]
 binding = "AI"
+
+# KV (daily AI chat counter) — uncomment after creating the namespace:
+# [[kv_namespaces]]
+# binding = "KV"
+# id = "REPLACE_WITH_NAMESPACE_ID"

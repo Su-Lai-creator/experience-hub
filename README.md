@@ -1,13 +1,16 @@
 # Experience Hub
 
 Free tools with weight, in your browser — starting with a QR Code Generator,
-a Book of Shapes (generative art), and a 3D Rover, plus the original Morse Code
-Trainer and Quiz Trainer. Built entirely on Cloudflare's free tier: Workers
-(with static assets), D1, and Workers AI (Step R2: the Quiz Trainer can
-generate fresh questions). No sign-up, no cost, no card.
+a Book of Shapes (generative art), a 3D Rover, and an AI Chat, plus the
+original Morse Code Trainer and Quiz Trainer. Built entirely on Cloudflare's
+free tier: Workers (with static assets), D1, and Workers AI (Step R2: the
+Quiz Trainer can generate fresh questions; Step R3: AI Chat). The daily AI
+chat counter runs on KV once its namespace is created (see below). No
+sign-up, no cost, no card.
 
 Live tools: QR Code Generator (`/tools/qr.html`), Book of Shapes
-(`/tools/shapes.html`), 3D Rover (`/tools/rover.html`). Trainers:
+(`/tools/shapes.html`), 3D Rover (`/tools/rover.html`), AI Chat
+(`/tools/chat.html`). Trainers:
 Morse Code Trainer (`/trainers/morse.html`), Quiz Trainer
 (`/trainers/quiz.html`). Coming next: PDF Tools, Human Atlas, Circuit Lab,
 Daily Challenge.
@@ -24,13 +27,15 @@ public/                 The site. Served as static assets by the Worker.
     qr.html             QR Code Generator (client-side, PNG/SVG download)
     shapes.html         Book of Shapes (seeded generative art + D1 gallery)
     rover.html          3D Rover (Three.js, procedural Mars terrain)
+    chat.html           AI Chat (Workers AI, starter prompts, plain-text replies)
   trainers/
     morse.html          Morse Code Trainer (Learn + Quiz, WebAudio sound)
     quiz.html           Quiz Trainer (10 questions per game, bundled bank of 24)
 src/
   worker.js             API: GET /api/trainers, /api/quiz/questions,
                         /api/tools, GET/POST /api/creations,
-                        POST /api/quiz/generate (Workers AI); serves assets
+                        POST /api/quiz/generate + /api/ai/chat (Workers AI);
+                        serves assets
 functions/api/          Pages Functions: thin wrappers over src/worker.js
 schema.sql              D1 schema (questions, scores, creations) + 24 seeded questions
 migrations/
@@ -40,6 +45,7 @@ migrations/
                         (Workers AI, Step R2 — see below)
 wrangler.toml           Worker entry point (src/worker.js) + assets dir
                         + D1 binding (DB) + Workers AI binding (AI)
+                        + KV binding (KV) parked as comments — see below
 ```
 
 ## Design system
@@ -104,8 +110,31 @@ questions per day by a D1 count check, to protect the free 10,000
 Neurons/day allowance. The Quiz Trainer page has a "Generate fresh
 questions with AI" button that calls it.
 
+### AI Chat + KV daily counter (Step R3)
+
+`POST /api/ai/chat` answers chat messages with the same Workers AI model
+(`@cf/meta/llama-3.1-8b-instruct`, last 10 messages of history, plain-text
+replies). The page is `/tools/chat.html`. It works as soon as the Worker is
+redeployed from the dashboard (Workers & Pages → experience-hub →
+Deployments → **Retry deployment**) — Git pushes do NOT auto-deploy, so the
+redeploy is what ships the new page and endpoint. No new binding is needed
+for chat itself; it reuses the `[ai]` binding from Step R2.
+
+The daily guard (100 chats/day, protecting the free Neurons allowance) is
+counted in **KV**, but the binding is parked as comments in `wrangler.toml`
+because the namespace does not exist yet — a made-up namespace ID would
+break the deploy. Until it is set up, chat works with the guard skipped.
+To turn the guard on:
+
+1. Cloudflare dashboard → **Workers & Pages → KV** → **Create namespace**.
+2. Name it `experience-hub-kv` and create it.
+3. Copy the **Namespace ID** shown for it and send it to Muse.
+4. Muse uncomments the `[[kv_namespaces]]` block in `wrangler.toml` with
+   that ID, pushes, and you redeploy from the dashboard (Retry deployment)
+   so the binding attaches.
+
 Verify: open `https://experience-hub.astockwise.workers.dev/api/tools` —
-JSON with 7 tools (3 live). Open
+JSON with 8 tools (4 live). Open
 `https://experience-hub.astockwise.workers.dev/api/quiz/questions` — JSON
 with `"source": "d1"` and `"count": 24`. Open
 `https://experience-hub.astockwise.workers.dev/api/creations` — JSON with
@@ -121,16 +150,17 @@ node --check public/theme.js
 python3 -m http.server 8000 --directory public
 ```
 
-Then open `http://localhost:8000/` and check the home page, all three tools,
+Then open `http://localhost:8000/` and check the home page, all four tools,
 both trainers, and that no page shows placeholder text. (The Quiz Trainer
-uses its bundled questions locally, its AI button shows "AI is unavailable
-right now.", and Book of Shapes shows "saving unavailable" locally, since
-`/api/*` is not served by the static server — that is expected.)
+uses its bundled questions locally, its AI button and the AI Chat page show
+"AI is unavailable right now.", and Book of Shapes shows "saving
+unavailable" locally, since `/api/*` is not served by the static server —
+that is expected.)
 
 To check the API logic without Cloudflare, the worker's `handleApi` can be
 exercised in Node with a stubbed `env` (no `DB` → bundled questions,
-creations `[]`, creations POST → 503; no `AI` → generate POST → 503
-`ai_unavailable`).
+creations `[]`, creations POST → 503; no `AI` → generate/chat POST → 503
+`ai_unavailable`; no `KV` → chat still answers, daily guard skipped).
 
 ## Notes
 
@@ -141,5 +171,8 @@ creations `[]`, creations POST → 503; no `AI` → generate POST → 503
   no models or textures are downloaded. If the library fails to load, the
   page says so instead of showing a blank page.
 - Free-tier limits this site is designed around: Workers 100,000 req/day,
-  D1 500 MB per database, Workers AI 10,000 Neurons/day (generation capped
-  at 50 questions/day in the worker), R2 10 GB-month (not used yet — Step 3).
+  D1 500 MB per database, Workers AI 10,000 Neurons/day (question
+  generation capped at 50/day and chat at 100/day in the worker), KV
+  100,000 reads/day + 1,000 writes/day (the chat counter uses one of each
+  per chat; binding parked until the namespace is created), R2 10 GB-month
+  (not used yet — Step 3).
