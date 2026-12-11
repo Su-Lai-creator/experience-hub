@@ -6,6 +6,8 @@
 //   GET /api/tools          -> list of tools (live + coming soon)
 //   GET /api/creations      -> saved Book of Shapes pieces (D1 or [])
 //   POST /api/creations     -> save a shapes piece (D1; 503 without DB)
+//   POST /api/quiz/generate -> Workers AI writes fresh quiz questions
+//                              into D1 (max 5 per call, 50 per day)
 //
 // The question bank is served from D1 when the DB binding exists
 // (table `questions`, see schema.sql). Until D1 is bound, the worker
@@ -168,6 +170,102 @@ async function saveCreation(env, body) {
   }
 }
 
+// Workers AI quiz generation (Step R2). Free tier is 10,000 Neurons/day,
+// so generation is capped twice: at most 5 questions per call and at
+// most 50 AI questions per day (counted in D1 before calling the AI).
+const AI_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const AI_DAILY_LIMIT = 50;
+
+function validAiQuestion(item) {
+  if (!item || typeof item.question !== 'string' || !item.question.trim()) return null;
+  if (!Array.isArray(item.options) || item.options.length !== 4) return null;
+  const options = item.options.map((o) => (typeof o === 'string' ? o.trim() : ''));
+  if (options.some((o) => !o || o.length > 120)) return null;
+  if (!Number.isInteger(item.answer) || item.answer < 0 || item.answer > 3) return null;
+  const question = item.question.trim();
+  if (question.length > 300) return null;
+  const category = (typeof item.category === 'string' && item.category.trim())
+    ? item.category.trim().toLowerCase().slice(0, 30) : 'general';
+  return { question, options, answer: item.answer, category };
+}
+
+// The model may wrap its JSON in prose or code fences; pull out the
+// first [...] block and parse that. Returns an array or null.
+function parseAiQuestions(text) {
+  if (typeof text !== 'string') return null;
+  const start = text.indexOf('[');
+  const end = text.lastIndexOf(']');
+  if (start < 0 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(text.slice(start, end + 1));
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+async function generateQuizQuestions(env, body) {
+  if (!env || !env.AI) return json({ error: 'ai_unavailable' }, 503);
+  if (!env.DB) return json({ error: 'db_unavailable' }, 503);
+
+  let count = body && Number(body.count);
+  if (!Number.isFinite(count)) count = 5;
+  count = Math.max(1, Math.min(5, Math.floor(count)));
+
+  // Daily guard: never spend Neurons once today's AI quota is used up.
+  try {
+    const result = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM questions WHERE source = 'ai' AND date(created_at) = date('now')"
+    ).all();
+    const row = result && Array.isArray(result.results) ? result.results[0] : null;
+    const today = row ? Number(row.n != null ? row.n : row['COUNT(*)']) || 0 : 0;
+    if (today >= AI_DAILY_LIMIT) return json({ error: 'daily_limit' }, 429);
+  } catch (err) {
+    // Most likely the source/created_at columns are missing because
+    // migrations/002-ai-questions.sql has not been run yet.
+    console.error('AI daily guard failed:', err);
+    return json({ error: 'db_unavailable' }, 503);
+  }
+
+  let aiResult;
+  try {
+    aiResult = await env.AI.run(AI_MODEL, {
+      messages: [
+        {
+          role: 'system',
+          content: 'You write general-knowledge quiz questions. Reply with ONLY a JSON array, no prose and no code fences. Each item must be exactly {"question": "...", "options": ["a", "b", "c", "d"], "answer": 0, "category": "..."} where answer is the index (0-3) of the correct option. Questions must be factual and unambiguous, with exactly one correct option and no trick questions.',
+        },
+        {
+          role: 'user',
+          content: `Write ${count} quiz questions. Vary the categories across science, history, geography, sports, tech and general knowledge. Vary which option index is correct.`,
+        },
+      ],
+    });
+  } catch (err) {
+    console.error('Workers AI call failed:', err);
+    return json({ error: 'ai_unavailable' }, 503);
+  }
+
+  const text = typeof aiResult === 'string' ? aiResult
+    : (aiResult && (aiResult.response || (aiResult.result && aiResult.result.response)));
+  const parsed = parseAiQuestions(text);
+  const valid = (parsed || []).map(validAiQuestion).filter(Boolean).slice(0, count);
+  if (valid.length === 0) return json({ error: 'ai_bad_output' }, 502);
+
+  try {
+    for (const q of valid) {
+      await env.DB.prepare(
+        "INSERT INTO questions (trainer, question, options, answer, difficulty, source, created_at) VALUES ('quiz', ?, ?, ?, 'medium', 'ai', datetime('now'))"
+      ).bind(q.question, JSON.stringify(q.options), q.answer).run();
+    }
+  } catch (err) {
+    console.error('AI questions insert failed:', err);
+    return json({ error: 'db_error' }, 500);
+  }
+
+  return json({ ok: true, generated: valid.length, questions: valid });
+}
+
 // Shared API handler. Returns a Response for /api/* paths, or null
 // when the request is not an API call.
 export async function handleApi(request, env) {
@@ -180,6 +278,13 @@ export async function handleApi(request, env) {
   if (request.method === 'GET' && url.pathname === '/api/quiz/questions') {
     const questions = await loadQuestions(env);
     return json({ questions, source: env && env.DB ? 'd1' : 'bundled', count: questions.length });
+  }
+
+  if (request.method === 'POST' && url.pathname === '/api/quiz/generate') {
+    let body = null;
+    try { body = await request.json(); }
+    catch (e) { body = null; } // empty/invalid body just means defaults
+    return generateQuizQuestions(env, body);
   }
 
   if (request.method === 'GET' && url.pathname === '/api/tools') {

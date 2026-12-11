@@ -70,6 +70,9 @@
   .start { text-align: center; padding: 24px 0; }
   .start p { color: var(--muted); margin-bottom: 16px; }
   .start .btn { font-size: 17px; padding: 14px 28px; }
+  .ai-row { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 20px; }
+  .ai-row .btn { font-size: 15px; padding: 11px 18px; min-height: 44px; transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease; }
+  .ai-status { margin-top: 10px; font-size: 14px; color: var(--muted); min-height: 21px; }
   footer { border-top: 1px solid var(--border); padding: 20px 0 32px; color: var(--muted); font-size: 14px; }
 </style>
 </head>
@@ -92,6 +95,10 @@
     <p>Answer 10 questions. Get them right in a row to build a streak.</p>
     <button class="btn" id="start-btn">Start quiz</button>
     <p class="best" id="best-line-start"></p>
+    <div class="ai-row">
+      <button class="btn ghost" id="ai-btn" type="button">Generate fresh questions with AI</button>
+      <p class="ai-status" id="ai-status" aria-live="polite"></p>
+    </div>
   </div>
 
   <div class="card" id="quiz-card" hidden>
@@ -175,6 +182,8 @@
   var finalMsgEl = document.getElementById('final-message');
   var bestLineEl = document.getElementById('best-line');
   var bestLineStartEl = document.getElementById('best-line-start');
+  var aiBtn = document.getElementById('ai-btn');
+  var aiStatusEl = document.getElementById('ai-status');
 
   var bank = BUNDLED;
   var game = [];
@@ -311,6 +320,44 @@
   });
 
   againBtn.addEventListener('click', function () { startGame(); });
+
+  // Workers AI (Step R2): ask the worker to write 5 fresh questions into
+  // the pool, then reload the pool so they can appear in the next game.
+  // Any failure just shows a plain message — the quiz itself never breaks.
+  aiBtn.addEventListener('click', function () {
+    aiBtn.disabled = true;
+    aiBtn.textContent = 'Generating…';
+    aiStatusEl.textContent = '';
+    fetch('/api/quiz/generate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ count: 5 })
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          return { status: res.status, data: data };
+        });
+      })
+      .then(function (result) {
+        if (result.status === 200 && result.data && result.data.generated > 0) {
+          var n = result.data.generated;
+          aiStatusEl.textContent = n + (n === 1 ? ' new question' : ' new questions') + ' added to the pool.';
+          return loadBank();
+        }
+        if (result.status === 429) {
+          aiStatusEl.textContent = 'Daily AI limit reached — try tomorrow.';
+        } else {
+          aiStatusEl.textContent = 'AI is unavailable right now.';
+        }
+      })
+      .catch(function () {
+        aiStatusEl.textContent = 'AI is unavailable right now.';
+      })
+      .then(function () {
+        aiBtn.disabled = false;
+        aiBtn.textContent = 'Generate fresh questions with AI';
+      });
+  });
 })();
 </script>
 </body>

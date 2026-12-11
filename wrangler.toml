@@ -23,3 +23,9 @@ directory = "./public"
 binding = "DB"
 database_name = "experience-hub-db"
 database_id = "925fd055-9cda-415f-be43-12f73d9a3cb9"
+
+# Workers AI binding (Step R2). POST /api/quiz/generate uses it to
+# generate fresh quiz questions (free tier: 10,000 Neurons/day; the
+# worker caps generation at 50 AI questions per day to protect that).
+[ai]
+binding = "AI"

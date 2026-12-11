@@ -15,7 +15,9 @@ CREATE TABLE IF NOT EXISTS questions (
   question TEXT NOT NULL,
   options TEXT NOT NULL,
   answer INTEGER NOT NULL,
-  difficulty TEXT NOT NULL DEFAULT 'easy'
+  difficulty TEXT NOT NULL DEFAULT 'easy',
+  source TEXT NOT NULL DEFAULT 'seed',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 -- Scores saved by players (used from Step 2, leaderboard).
