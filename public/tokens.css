@@ -166,7 +166,11 @@ a { color: var(--color-accent-text); }
 .back:hover { color: var(--color-accent-text); }
 .site-tag { font-size: 13px; color: var(--color-muted-text); }
 
-/* Day/night toggle: 44px target, sun/moon morph via CSS. */
+/* Day/night toggle: hashi-co sun ↔ moon morph, ported exactly.
+   One SVG: disc (.thd) + rays (.thr) + mask circle (.thc) that slides
+   in to cut the crescent. The button gets .moon when the theme is dark.
+   The wipe is the View Transitions API (see theme.js): a circle
+   clip-path spreading from the button, 450ms ease-out. */
 .theme-toggle {
   margin-left: auto;
   width: 44px; height: 44px;
@@ -178,31 +182,23 @@ a { color: var(--color-accent-text); }
     background-color var(--duration-fast) var(--ease-standard);
 }
 .theme-toggle:hover { border-color: var(--color-accent); }
-.theme-toggle svg { width: 22px; height: 22px; display: block; }
-.theme-toggle .moon { display: none; }
-.theme-toggle .sun { display: block; }
-[data-theme="light"] .theme-toggle .moon { display: block; }
-[data-theme="light"] .theme-toggle .sun { display: none; }
-.theme-toggle svg circle,
-.theme-toggle svg path,
-.theme-toggle svg line {
-  transition: opacity var(--duration-med) var(--ease-standard),
-    transform var(--duration-med) var(--ease-standard);
-  transform-origin: center;
-  transform-box: fill-box;
-}
+.theme-toggle svg { width: 22px; height: 22px; display: block; overflow: visible; }
+.theme-toggle .thr { transform-origin: 12px 12px; transition: transform .5s cubic-bezier(.4,0,.2,1), opacity .5s; }
+.theme-toggle .thd { transform-origin: 12px 12px; transition: transform .5s cubic-bezier(.4,0,.2,1); }
+.theme-toggle .thc { transition: transform .5s cubic-bezier(.4,0,.2,1); transform: translate(14px,-14px); }
+.theme-toggle.moon .thr { transform: rotate(100deg) scale(.45); opacity: 0; }
+.theme-toggle.moon .thd { transform: scale(1.06); }
+.theme-toggle.moon .thc { transform: translate(0,0); }
 .theme-toggle:active { transform: scale(0.94); }
 
-/* Circular wipe overlay, created by theme.js at the toggle's position. */
-.theme-wipe {
-  position: fixed; inset: 0; z-index: 9999; pointer-events: none;
-  background: var(--color-bg);
-  clip-path: circle(0px at var(--wipe-x, 50vw) var(--wipe-y, 50vh));
-}
-.theme-wipe.run {
-  transition: clip-path 450ms var(--ease-standard);
-  clip-path: circle(150vmax at var(--wipe-x, 50vw) var(--wipe-y, 50vh));
-}
+/* View-transition wipe: the button stays put, the new theme's page
+   is revealed by the clip-path circle theme.js animates. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(thbtn) { display: none; }
+::view-transition-group(thbtn), ::view-transition-new(thbtn) { animation: none; }
+
+/* Fallback wipe (no View Transitions API): colours cross-fade 250ms. */
+html.thx * { transition: background-color .25s, color .25s, border-color .25s !important; }
 
 /* Shared buttons / inputs / cards. */
 .btn {
@@ -241,7 +237,8 @@ a { color: var(--color-accent-text); }
   color: var(--color-muted-text); font-size: 14px;
 }
 
-.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+@media (min-width: 1440px) { .wrap { max-width: 1360px; } }
 .wrap.narrow { max-width: 720px; }
 
 @media (prefers-reduced-motion: reduce) {
